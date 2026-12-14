@@ -45,6 +45,36 @@ class AmbientActivity : Activity() {
     private var index = 0
     private var next: Bitmap? = null
     private var alive = true
+    private lateinit var musicCard: LinearLayout
+    private lateinit var musicArt: ImageView
+    private lateinit var musicApp: TextView
+    private lateinit var musicTitle: TextView
+    private lateinit var musicArtist: TextView
+    private var lastTrack = ""
+
+    /** تحديث بطاقة الأغنية كل 3 ثوانٍ */
+    private val musicTick = object : Runnable {
+        override fun run() {
+            val t = ma.noor.launcher.media.NowPlaying.current(this@AmbientActivity)
+            if (t == null) {
+                if (musicCard.visibility == View.VISIBLE) musicCard.animate().alpha(0f).setDuration(600).withEndAction { musicCard.visibility = View.GONE }.start()
+                lastTrack = ""
+            } else {
+                val key = t.title + "|" + t.artist
+                if (key != lastTrack) {
+                    lastTrack = key
+                    musicApp.text = "♪  " + t.app.uppercase()
+                    musicTitle.text = t.title
+                    musicArtist.text = t.artist
+                    musicArtist.visibility = if (t.artist.isBlank()) View.GONE else View.VISIBLE
+                    if (t.art != null) { musicArt.setImageBitmap(t.art); musicArt.visibility = View.VISIBLE } else musicArt.visibility = View.GONE
+                    musicCard.alpha = 0f; musicCard.visibility = View.VISIBLE
+                    musicCard.animate().alpha(1f).setDuration(800).start()
+                }
+            }
+            main.postDelayed(this, 3000)
+        }
+    }
 
     private val radioListener: () -> Unit = { updateRadio() }
 
@@ -88,6 +118,41 @@ class AmbientActivity : Activity() {
         }
         info.addView(clock); info.addView(date); info.addView(radio)
         root.addView(info, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+
+        // بطاقة الأغنية (Spotify وغيره): صورة الألبوم + العنوان + الفنان
+        musicCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = L.dir()
+            setPadding(dp(12), dp(12), dp(22), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0x66000000) }
+            visibility = View.GONE
+        }
+        musicArt = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(0xFF2A2A31.toInt()) }
+        }
+        musicCard.addView(musicArt, LinearLayout.LayoutParams(dp(78), dp(78)))
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        musicApp = TextView(this).apply {
+            textSize = 12f; setTextColor(0xFF30D158.toInt()); letterSpacing = 0.12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        musicTitle = TextView(this).apply {
+            textSize = 22f; setTextColor(Color.WHITE); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(380)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        musicArtist = TextView(this).apply {
+            textSize = 16f; setTextColor(0xCCFFFFFF.toInt()); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(380)
+        }
+        texts.addView(musicApp); texts.addView(musicTitle); texts.addView(musicArtist)
+        musicCard.addView(texts)
+        root.addView(musicCard, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(40), 0, dp(40), dp(36))
+        })
         setContentView(root)
 
         // أول صورة: الخلفية الحالية المحفوظة في الجهاز
@@ -95,6 +160,7 @@ class AmbientActivity : Activity() {
         if (saved.exists()) thread { decodeFile(saved)?.let { b -> main.post { showBitmap(b) } } }
         loadList()
         tick.run()
+        musicTick.run()
     }
 
     override fun onResume() {

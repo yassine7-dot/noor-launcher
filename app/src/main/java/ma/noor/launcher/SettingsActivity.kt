@@ -60,6 +60,13 @@ class SettingsActivity : Activity() {
             startActivity(Intent(this, WallpaperPickerActivity::class.java))
         }
         row(L.t("الشاشة الهادئة (صور الطبيعة)", "Écran ambiant (nature)", "Ambient screen (nature)"), ambientLabel(prefs.ambientMinutes)) { pickAmbient() }
+        row(L.t("عرض أغنية Spotify في الشاشة الهادئة", "Afficher la musique Spotify (écran ambiant)", "Show Spotify song on ambient screen"),
+            if (ma.noor.launcher.media.NowPlaying.hasAccess(this)) L.t("مفعّل ✓", "Activé ✓", "On ✓") else L.t("اضغط للتفعيل", "Appuyez pour activer", "Press to enable")) {
+            val ok = try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); true } catch (_: Exception) { false }
+            if (!ok) Ui.dialog(this).setTitle(L.t("الوصول إلى الإشعارات", "Accès aux notifications", "Notification access"))
+                .setMessage(L.t("جهازك لا يعرض هذه الصفحة. فعّلها مرة واحدة عبر الأمر:\n\n", "Cette page n'existe pas sur votre appareil. Activez-la une fois avec :\n\n", "Your device doesn't show this page. Enable it once with:\n\n") + ma.noor.launcher.media.NowPlaying.ADB)
+                .setPositiveButton("OK", null).show()
+        }
         row(L.t("تصحيح الساعة", "Correction de l'heure", "Clock correction"), AppClock.label(prefs.clockMode)) { pickClock() }
         row(L.t("صيغة الساعة", "Format de l'heure", "Clock format"), if (prefs.use24h) L.t("24 ساعة", "24 heures", "24-hour") else L.t("12 ساعة", "12 heures", "12-hour")) {
             prefs.use24h = !prefs.use24h; build()

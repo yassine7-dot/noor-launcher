@@ -135,6 +135,16 @@
         </provider>
 
         <service
+            android:name=".media.MediaListener"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".boot.HomeRedirectService"
             android:exported="false"
             android:label="@string/home_redirect_label"
