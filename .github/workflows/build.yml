@@ -34,10 +34,6 @@ jobs:
       - name: Build
         run: chmod +x gradlew && ./gradlew testDebugUnitTest assembleRelease --stacktrace
       - run: cp app/build/outputs/apk/release/app-release.apk NoorTvLauncher.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NoorTvLauncher
-          path: NoorTvLauncher.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.1.${{ github.run_number }}
