@@ -78,6 +78,14 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("ambient_min", 2)
         set(v) = sp.edit().putInt("ambient_min", v).apply()
 
+    var weatherJson: String
+        get() = sp.getString("weather", "")!!
+        set(v) = sp.edit().putString("weather", v).apply()
+
+    var weatherTime: Long
+        get() = sp.getLong("weather_time", 0L)
+        set(v) = sp.edit().putLong("weather_time", v).apply()
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit().putLong("last_update_check", v).apply()

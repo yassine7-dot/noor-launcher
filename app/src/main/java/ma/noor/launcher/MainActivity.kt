@@ -169,6 +169,8 @@ class MainActivity : Activity() {
         AppClock.apply(this)
         Wallpaper.show(this, findViewById(R.id.wallpaper), findViewById(R.id.wallScrim))
         resetIdle()
+        handler.removeCallbacks(weatherTick)
+        handler.post(weatherTick)
         timesKey = "" // إعادة الحساب في حال تغيرت الإعدادات
         btnCity.text = L.city(prefs.cityName)
         handler.removeCallbacks(ticker)
@@ -185,6 +187,26 @@ class MainActivity : Activity() {
         if (!isFinishing && prefs.ambientMinutes > 0) startActivity(Intent(this, AmbientActivity::class.java))
     }
 
+    private val weatherTick = object : Runnable {
+        override fun run() {
+            refreshWeather()
+            handler.postDelayed(this, 30 * 60 * 1000L)
+        }
+    }
+
+    private fun refreshWeather(force: Boolean = false) {
+        Weather.update(this, force) { w -> bindWeather(w) }
+    }
+
+    private fun bindWeather(w: Weather.Now?) {
+        val box = findViewById<View>(R.id.weatherBox)
+        if (w == null) { box.visibility = View.GONE; return }
+        box.visibility = View.VISIBLE
+        findViewById<ImageView>(R.id.weatherIcon).setImageResource(Weather.icon(w))
+        findViewById<TextView>(R.id.weatherTemp).text = "${w.temp}°"
+        findViewById<TextView>(R.id.weatherInfo).text = Weather.label(w.code) + "  •  ${w.max}° / ${w.min}°"
+    }
+
     private fun resetIdle() {
         handler.removeCallbacks(idle)
         val m = prefs.ambientMinutes
@@ -198,6 +220,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(idle)
+        handler.removeCallbacks(weatherTick)
         handler.removeCallbacks(ticker)
         RadioState.removeListener(radioListener)
         super.onPause()

@@ -73,10 +73,19 @@ class HomeRedirectService : AccessibilityService() {
             }
             val known = setOf(
                 "com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
-                "com.google.android.tungsten.setupwraith", "com.android.launcher3"
+                "com.google.android.tungsten.setupwraith", "com.android.launcher3",
+                "com.android.tv.launcher", "com.google.android.leanbacklauncher",
+                "com.droidlogic.launcher", "com.droidlogic.mboxlauncher", "com.amlogic.launcher",
+                "com.mbox.launcher", "com.android.mbox.launcher", "com.rockchip.tvlauncher",
+                "com.allwinner.launcher", "com.softwinner.launcher", "com.hisilicon.launcher",
+                "com.mitv.tvhome", "com.tcl.tvhome", "com.android.launcher", "com.android.launcher2"
             )
-            return (list.map { it.activityInfo.packageName } + known)
-                .filter { it != ctx.packageName && it != "com.android.settings" && it != "com.android.tv.settings" }
+            // الواجهة الافتراضية الحالية (التي يفتحها زر Home)
+            val def = try {
+                ctx.packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            } catch (_: Exception) { null }
+            return (list.map { it.activityInfo.packageName } + known + listOfNotNull(def))
+                .filter { it != ctx.packageName && it != "android" && it != "com.android.settings" && it != "com.android.tv.settings" }
                 .toSet()
         }
 
