@@ -56,6 +56,7 @@ class SettingsActivity : Activity() {
         if (prefs.wallpaperOn) row(L.t("اختيار الخلفية", "Choisir le fond d'écran", "Choose wallpaper"), if (prefs.wallpaperFixed.isEmpty()) L.t("تلقائي كل يوم", "Automatique chaque jour", "Automatic every day") else L.t("صورة مختارة", "Image choisie", "Chosen picture")) {
             startActivity(Intent(this, WallpaperPickerActivity::class.java))
         }
+        row(L.t("الشاشة الهادئة (صور الطبيعة)", "Écran ambiant (nature)", "Ambient screen (nature)"), ambientLabel(prefs.ambientMinutes)) { pickAmbient() }
         row(L.t("تصحيح الساعة", "Correction de l'heure", "Clock correction"), AppClock.label(prefs.clockMode)) { pickClock() }
         row(L.t("صيغة الساعة", "Format de l'heure", "Clock format"), if (prefs.use24h) L.t("24 ساعة", "24 heures", "24-hour") else L.t("12 ساعة", "12 heures", "12-hour")) {
             prefs.use24h = !prefs.use24h; build()
@@ -173,6 +174,17 @@ class SettingsActivity : Activity() {
         Ui.dialog(this).setTitle(L.t("تصحيح ", "Ajuster ", "Adjust ") + Prayer.NAMES[p])
             .setSingleChoiceItems(labels, values.indexOf(prefs.prayerOffset(p))) { d, i ->
                 prefs.setPrayerOffset(p, values[i]); d.dismiss(); changed()
+            }.show()
+    }
+
+    private fun ambientLabel(m: Int) = if (m == 0) L.t("متوقفة", "Désactivé", "Off")
+        else L.t("بعد $m دقيقة بدون استعمال", "après $m min d'inactivité", "after $m min of inactivity")
+
+    private fun pickAmbient() {
+        val values = listOf(0, 1, 2, 5, 10, 15)
+        Ui.dialog(this).setTitle(L.t("الشاشة الهادئة", "Écran ambiant", "Ambient screen"))
+            .setSingleChoiceItems(values.map { ambientLabel(it) }.toTypedArray(), values.indexOf(prefs.ambientMinutes).coerceAtLeast(0)) { d, i ->
+                prefs.ambientMinutes = values[i]; d.dismiss(); build()
             }.show()
     }
 

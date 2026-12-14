@@ -73,6 +73,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("language", "ar")!!
         set(v) = sp.edit().putString("language", v).commit().let { }
 
+    /** الشاشة الهادئة بعد كم دقيقة بدون استعمال (0 = متوقفة) */
+    var ambientMinutes: Int
+        get() = sp.getInt("ambient_min", 2)
+        set(v) = sp.edit().putInt("ambient_min", v).apply()
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit().putLong("last_update_check", v).apply()
