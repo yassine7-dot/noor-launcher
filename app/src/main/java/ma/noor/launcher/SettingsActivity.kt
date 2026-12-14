@@ -45,6 +45,9 @@ class SettingsActivity : Activity() {
         val focusedIndex = (0 until list.childCount).firstOrNull { list.getChildAt(it).hasFocus() } ?: 0
         list.removeAllViews()
         row("اللغة / Langue / Language", L.NAMES[L.CODES.indexOf(L.lang).coerceAtLeast(0)]) { pickLanguage() }
+        row(L.t("إعدادات الجهاز (Wi-Fi، الصوت، …)", "Paramètres de l'appareil (Wi-Fi, son, …)", "Device settings (Wi-Fi, sound, …)"), "") {
+            Ui.safeStart(this, Intent(Settings.ACTION_SETTINGS))
+        }
         row(L.t("المدينة", "Ville", "City"), L.city(prefs.cityName)) { pickCity() }
         row(L.t("تحديد الموقع تلقائياً (عبر الإنترنت)", "Localisation automatique (Internet)", "Detect location automatically (Internet)"), "") { autoLocate() }
         row(L.t("طريقة حساب أوقات الصلاة", "Méthode de calcul des prières", "Prayer time calculation method"), CalcMethod.from(prefs.method).label) { pickMethod() }
@@ -85,9 +88,6 @@ class SettingsActivity : Activity() {
         }
         row(L.t("تطبيقات الشاشة الرئيسية", "Applications de l'accueil", "Home screen apps"), if (prefs.favorites.isEmpty()) L.t("تلقائي", "Automatique", "Automatic") else "${prefs.favorites.size} تطبيق") {
             AppsActivity.pick(this)
-        }
-        row(L.t("إعدادات الجهاز (Wi-Fi، الصوت، …)", "Paramètres de l'appareil (Wi-Fi, son, …)", "Device settings (Wi-Fi, sound, …)"), "") {
-            Ui.safeStart(this, Intent(Settings.ACTION_SETTINGS))
         }
         row(L.t("البحث عن تحديث", "Rechercher une mise à jour", "Check for updates"), L.t("النسخة ", "Version ", "Version ") + ma.noor.launcher.update.Updater.currentVersion(this)) {
             ma.noor.launcher.update.Updater.check(this, manual = true)
