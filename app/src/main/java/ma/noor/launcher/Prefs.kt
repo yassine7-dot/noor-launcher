@@ -1,0 +1,67 @@
+package ma.noor.launcher
+
+import android.content.Context
+import ma.noor.launcher.prayer.CalcMethod
+
+class Prefs(ctx: Context) {
+    private val sp = ctx.applicationContext.getSharedPreferences("noor_prefs", Context.MODE_PRIVATE)
+
+    var cityName: String
+        get() = sp.getString("city_name", "الدار البيضاء")!!
+        set(v) = sp.edit().putString("city_name", v).apply()
+
+    var latitude: Double
+        get() = java.lang.Double.longBitsToDouble(sp.getLong("lat", java.lang.Double.doubleToRawLongBits(33.5731)))
+        set(v) = sp.edit().putLong("lat", java.lang.Double.doubleToRawLongBits(v)).apply()
+
+    var longitude: Double
+        get() = java.lang.Double.longBitsToDouble(sp.getLong("lng", java.lang.Double.doubleToRawLongBits(-7.5898)))
+        set(v) = sp.edit().putLong("lng", java.lang.Double.doubleToRawLongBits(v)).apply()
+
+    var method: String
+        get() = sp.getString("method", CalcMethod.MOROCCO.name)!!
+        set(v) = sp.edit().putString("method", v).apply()
+
+    var hijriAdjust: Int
+        get() = sp.getInt("hijri_adj", 0)
+        set(v) = sp.edit().putInt("hijri_adj", v).apply()
+
+    var use24h: Boolean
+        get() = sp.getBoolean("use24h", true)
+        set(v) = sp.edit().putBoolean("use24h", v).apply()
+
+    var adhanAlert: Boolean
+        get() = sp.getBoolean("adhan_alert", true)
+        set(v) = sp.edit().putBoolean("adhan_alert", v).apply()
+
+    /** فتح الواجهة تلقائياً عند إقلاع الجهاز أو تشغيل التلفاز */
+    var autoStart: Boolean
+        get() = sp.getBoolean("auto_start", true)
+        set(v) = sp.edit().putBoolean("auto_start", v).apply()
+
+    var askedDefaultHome: Boolean
+        get() = sp.getBoolean("asked_home", false)
+        set(v) = sp.edit().putBoolean("asked_home", v).apply()
+
+    fun prayerOffset(i: Int) = sp.getInt("off_$i", 0)
+    fun setPrayerOffset(i: Int, v: Int) = sp.edit().putInt("off_$i", v).apply()
+
+    var favorites: List<String>
+        get() = sp.getString("favs", "")!!.split('|').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("favs", v.joinToString("|")).apply()
+
+    var customStations: String
+        get() = sp.getString("custom_stations", "[]")!!
+        set(v) = sp.edit().putString("custom_stations", v).apply()
+
+    fun resolvedUrl(id: String): String? = sp.getString("url_$id", null)
+    fun setResolvedUrl(id: String, url: String?) = sp.edit().putString("url_$id", url).apply()
+
+    var lastStation: String?
+        get() = sp.getString("last_station", null)
+        set(v) = sp.edit().putString("last_station", v).apply()
+
+    var lastQuranStation: String?
+        get() = sp.getString("last_quran", null)
+        set(v) = sp.edit().putString("last_quran", v).apply()
+}

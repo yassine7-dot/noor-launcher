@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_dark">#FF0A0A0D</color>
+    <color name="surface">#FF1B1B20</color>
+    <color name="surface2">#FF2A2A31</color>
+    <color name="text">#FFF5F5F7</color>
+    <color name="text2">#FF9B9BA4</color>
+    <color name="ink">#FF0A0A0D</color>
+    <color name="accent">#FF30D158</color>
+    <color name="live">#FFFF453A</color>
+    <!-- اسم قديم يُستعمل في الكود -->
+    <color name="gold">#FF30D158</color>
+    <color name="gold_dark">#FF1E9E43</color>
+</resources>

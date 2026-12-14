@@ -1,0 +1,248 @@
+package ma.noor.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import ma.noor.launcher.adhan.AdhanScheduler
+import ma.noor.launcher.apps.AppAdapter
+import ma.noor.launcher.apps.AppEntry
+import ma.noor.launcher.apps.AppsRepo
+import ma.noor.launcher.boot.AutoStart
+import ma.noor.launcher.prayer.Hijri
+import ma.noor.launcher.prayer.Prayer
+import ma.noor.launcher.prayer.PrayerRepo
+import ma.noor.launcher.radio.RadioState
+import ma.noor.launcher.radio.StationRepo
+import java.util.Calendar
+import java.util.Locale
+
+class MainActivity : Activity() {
+    private lateinit var prefs: Prefs
+    private lateinit var clock: TextView
+    private lateinit var seconds: TextView
+    private lateinit var ampm: TextView
+    private lateinit var dayName: TextView
+    private lateinit var dateHijri: TextView
+    private lateinit var dateGreg: TextView
+    private lateinit var btnCity: TextView
+    private lateinit var nextName: TextView
+    private lateinit var nextCountdown: TextView
+    private lateinit var npText: TextView
+    private lateinit var btnPlayStop: ImageView
+    private lateinit var liveBadge: TextView
+    private lateinit var appsAdapter: AppAdapter
+
+    private val prayerCards = ArrayList<View>()
+    private var times = LongArray(6)
+    private var tomorrowFajr = 0L
+    private var timesKey = ""
+    private var highlighted = -2
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val radioListener: () -> Unit = { updateNowPlaying() }
+    private val ticker = object : Runnable {
+        override fun run() {
+            tick()
+            handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L + 10)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        prefs = Prefs(this)
+
+        clock = findViewById(R.id.clock)
+        seconds = findViewById(R.id.seconds)
+        ampm = findViewById(R.id.ampm)
+        dayName = findViewById(R.id.dayName)
+        dateHijri = findViewById(R.id.dateHijri)
+        dateGreg = findViewById(R.id.dateGreg)
+        btnCity = findViewById(R.id.btnCity)
+        nextName = findViewById(R.id.nextName)
+        nextCountdown = findViewById(R.id.nextCountdown)
+        npText = findViewById(R.id.npText)
+        btnPlayStop = findViewById(R.id.btnPlayStop)
+        liveBadge = findViewById(R.id.liveBadge)
+
+        val navHome = findViewById<View>(R.id.navHome)
+        val navRadio = findViewById<View>(R.id.navRadio)
+        val navApps = findViewById<View>(R.id.navApps)
+        navHome.isSelected = true
+        navRadio.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java)) }
+        navApps.setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
+
+        val row = findViewById<LinearLayout>(R.id.prayerRow)
+        for (i in 0 until 6) {
+            val v = layoutInflater.inflate(R.layout.item_prayer, row, false)
+            v.findViewById<TextView>(R.id.pName).text = Prayer.NAMES[i]
+            row.addView(v)
+            prayerCards += v
+        }
+
+        val btnSettings = findViewById<View>(R.id.btnSettings)
+        val btnQuran = findViewById<View>(R.id.btnQuran)
+        val btnRadios = findViewById<View>(R.id.btnRadios)
+        val btnAllApps = findViewById<View>(R.id.btnAllApps)
+        val btnAddApps = findViewById<View>(R.id.btnAddApps)
+        Ui.zoom(btnAddApps, 1.08f)
+        btnAddApps.setOnClickListener { AppsActivity.pick(this) }
+        listOf(btnCity, btnSettings, btnPlayStop).forEach { Ui.zoom(it, 1.1f) }
+        listOf(btnQuran, btnRadios, btnAllApps).forEach { Ui.zoom(it, 1.08f) }
+
+        btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        btnQuran.setOnClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)) }
+        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java)) }
+        btnAllApps.setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
+        btnPlayStop.setOnClickListener {
+            if (RadioState.isActive) RadioState.stop(this)
+            else {
+                val st = StationRepo.last(prefs)
+                if (st != null) RadioState.play(this, st)
+                else startActivity(Intent(this, RadioActivity::class.java))
+            }
+        }
+
+        val rv = findViewById<RecyclerView>(R.id.appsRow)
+        rv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rv.setHasFixedSize(true)
+        rv.itemAnimator = null
+        appsAdapter = AppAdapter(false, { Ui.launch(this, it) }, { Ui.appMenu(this, it) { showApps(AppsRepo.cache) } })
+        rv.adapter = appsAdapter
+        showApps(AppsRepo.cache)
+
+        btnQuran.requestFocus()
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
+        AutoStart.startWatcher(this)
+        askDefaultHomeOnce()
+    }
+
+    /** في أول تشغيل: اقتراح جعل التطبيق الواجهة الرئيسية حتى يظهر مباشرة عند تشغيل التلفاز. */
+    private fun askDefaultHomeOnce() {
+        if (prefs.askedDefaultHome || AutoStart.isDefaultHome(this)) return
+        prefs.askedDefaultHome = true
+        handler.postDelayed({
+            if (isFinishing) return@postDelayed
+            Ui.dialog(this).setTitle("اجعلها الواجهة الرئيسية")
+                .setMessage("حتى تظهر نور لانشر مباشرة عند تشغيل التلفاز، اختر «نور لانشر» ثم «دائماً» في النافذة التالية.")
+                .setPositiveButton("متابعة") { _, _ -> AutoStart.requestDefaultHome(this) }
+                .setNegativeButton("لاحقاً", null)
+                .show()
+        }, 1500)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        timesKey = "" // إعادة الحساب في حال تغيرت الإعدادات
+        btnCity.text = prefs.cityName
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+        RadioState.addListener(radioListener)
+        updateNowPlaying()
+        AppsRepo.loadAsync(this) { showApps(it) }
+        AdhanScheduler.schedule(this)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(ticker)
+        RadioState.removeListener(radioListener)
+        super.onPause()
+    }
+
+    @Deprecated("Launcher: زر الرجوع لا يغلق الشاشة الرئيسية")
+    override fun onBackPressed() { /* لا شيء */ }
+
+    private fun showApps(all: List<AppEntry>) {
+        val favs = prefs.favorites
+        val list = if (favs.isEmpty()) all.take(14)
+        else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }
+        appsAdapter.items = list
+    }
+
+    private fun recompute(now: Calendar) {
+        times = PrayerRepo.timesFor(prefs, now)
+        val tomorrow = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        tomorrowFajr = PrayerRepo.timesFor(prefs, tomorrow)[Prayer.FAJR]
+        for (i in 0 until 6) {
+            prayerCards[i].findViewById<TextView>(R.id.pTime).text = Ui.fmtTime(times[i], prefs.use24h)
+        }
+        val y = now.get(Calendar.YEAR)
+        val m = now.get(Calendar.MONTH)
+        val d = now.get(Calendar.DAY_OF_MONTH)
+        val h = Hijri.fromGregorian(y, m + 1, d, prefs.hijriAdjust)
+        dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} هـ"
+        dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
+        dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
+        highlighted = -2
+    }
+
+    private fun tick() {
+        val now = Calendar.getInstance()
+        val key = "${now.get(Calendar.YEAR)}-${now.get(Calendar.DAY_OF_YEAR)}"
+        if (key != timesKey) { recompute(now); timesKey = key }
+
+        val h = now.get(Calendar.HOUR_OF_DAY)
+        val mi = now.get(Calendar.MINUTE)
+        if (prefs.use24h) {
+            clock.text = String.format(Locale.US, "%02d:%02d", h, mi)
+            ampm.visibility = View.GONE
+        } else {
+            clock.text = String.format(Locale.US, "%d:%02d", if (h % 12 == 0) 12 else h % 12, mi)
+            ampm.text = if (h < 12) "ص" else "م"
+            ampm.visibility = View.VISIBLE
+        }
+        seconds.text = String.format(Locale.US, ":%02d", now.get(Calendar.SECOND))
+
+        val ms = now.timeInMillis
+        var idx = -1
+        for (i in Prayer.FIVE) if (times[i] > ms) { idx = i; break }
+        val target = if (idx >= 0) times[idx] else tomorrowFajr
+        if (idx < 0) idx = Prayer.FAJR
+        nextName.text = Prayer.NAMES[idx]
+        nextCountdown.text = "بعد " + Ui.fmtDuration(target - ms)
+        if (idx != highlighted) highlight(idx)
+    }
+
+    private fun highlight(idx: Int) {
+        highlighted = idx
+        for (i in 0 until 6) {
+            val v = prayerCards[i]
+            val on = i == idx
+            v.setBackgroundResource(if (on) R.drawable.prayer_next_bg else R.drawable.prayer_bg)
+            v.findViewById<TextView>(R.id.pName).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text2))
+            v.findViewById<TextView>(R.id.pTime).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text))
+            v.animate().scaleX(if (on) 1.04f else 1f).scaleY(if (on) 1.04f else 1f).setDuration(250).start()
+        }
+    }
+
+    private fun updateNowPlaying() {
+        val st = RadioState.station
+        npText.text = when (RadioState.status) {
+            RadioState.Status.IDLE -> StationRepo.last(prefs)?.let { "آخر إذاعة: ${it.name}" } ?: "لا يوجد تشغيل حالياً"
+            RadioState.Status.LOADING -> "جارٍ التحميل: ${st?.name ?: ""}"
+            RadioState.Status.PLAYING -> st?.name ?: ""
+            RadioState.Status.ERROR -> RadioState.message
+        }
+        btnPlayStop.setImageResource(if (RadioState.isActive) R.drawable.ic_stop else R.drawable.ic_play)
+        liveBadge.visibility = if (RadioState.status == RadioState.Status.PLAYING) View.VISIBLE else View.GONE
+    }
+}
