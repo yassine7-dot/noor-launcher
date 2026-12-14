@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     style="@style/Card"
-    android:layout_width="164dp"
-    android:layout_height="92dp"
-    android:layout_margin="7dp"
+    android:layout_width="108dp"
+    android:layout_height="64dp"
+    android:layout_margin="5dp"
     android:padding="3dp">
 
     <ImageView
@@ -22,29 +22,29 @@
 
         <ImageView
             android:id="@+id/icon"
-            android:layout_width="40dp"
-            android:layout_height="40dp" />
+            android:layout_width="28dp"
+            android:layout_height="28dp" />
 
         <TextView
             android:id="@+id/label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
             android:singleLine="true"
             android:textColor="@color/text"
-            android:textSize="13sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <ImageView
         android:id="@+id/check"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
         android:layout_gravity="top|end"
-        android:layout_margin="5dp"
+        android:layout_margin="3dp"
         android:background="@drawable/circle"
         android:padding="3dp"
         android:src="@drawable/ic_check"

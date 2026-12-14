@@ -31,7 +31,7 @@ class AppsActivity : Activity() {
         hint = findViewById(R.id.hint)
 
         val rv = findViewById<RecyclerView>(R.id.grid)
-        rv.layoutManager = GridLayoutManager(this, 5)
+        rv.layoutManager = GridLayoutManager(this, 7)
         rv.setHasFixedSize(true)
         rv.itemAnimator = null
 

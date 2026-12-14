@@ -232,7 +232,7 @@ class MainActivity : Activity() {
         for (i in Prayer.FIVE) if (times[i] > ms) { idx = i; break }
         val target = if (idx >= 0) times[idx] else tomorrowFajr
         if (idx < 0) idx = Prayer.FAJR
-        nextName.text = Prayer.NAMES[idx]
+        nextName.text = Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h)
         nextCountdown.text = "بعد " + Ui.fmtDuration(target - ms)
         if (idx != highlighted) highlight(idx)
     }
