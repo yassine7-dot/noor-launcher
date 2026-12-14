@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">نور لانشر</string>
+    <string name="home_redirect_desc">تفتح نور لانشر تلقائياً مكان واجهة النظام عند تشغيل التلفاز وعند الضغط على زر Home. لا تقرأ أي محتوى من الشاشة.</string>
+    <string name="home_redirect_label">نور لانشر - الواجهة الرئيسية</string>
 </resources>

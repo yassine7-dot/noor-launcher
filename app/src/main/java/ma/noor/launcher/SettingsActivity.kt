@@ -56,6 +56,12 @@ class SettingsActivity : Activity() {
             if (AutoStart.isDefaultHome(this)) Toast.makeText(this, "نور لانشر هي الواجهة الرئيسية", Toast.LENGTH_SHORT).show()
             else AutoStart.requestDefaultHome(this)
         }
+        if (!AutoStart.isDefaultHome(this)) {
+            row("تعويض واجهة Android بنور لانشر (زر Home)",
+                if (ma.noor.launcher.boot.HomeRedirectService.isEnabled(this)) "مفعّل ✓" else "اضغط للتفعيل") {
+                AutoStart.openAccessibility(this)
+            }
+        }
         row("فتح الواجهة عند تشغيل التلفاز", if (prefs.autoStart) "مفعّل" else "متوقف") {
             prefs.autoStart = !prefs.autoStart
             AutoStart.startWatcher(this)

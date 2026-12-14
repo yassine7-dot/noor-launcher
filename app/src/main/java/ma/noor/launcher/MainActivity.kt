@@ -138,7 +138,21 @@ class MainActivity : Activity() {
 
     /** في أول تشغيل: اقتراح جعل التطبيق الواجهة الرئيسية حتى يظهر مباشرة عند تشغيل التلفاز. */
     private fun askDefaultHomeOnce() {
-        if (prefs.askedDefaultHome || AutoStart.isDefaultHome(this)) return
+        if (AutoStart.isDefaultHome(this) || ma.noor.launcher.boot.HomeRedirectService.isEnabled(this)) return
+        if (prefs.askedDefaultHome) {
+            // المحاولة الأولى لم تنجح (الجهاز لا يسمح بتغيير الواجهة): نقترح طريقة «إمكانية الوصول»
+            if (prefs.askedAccessibility) return
+            prefs.askedAccessibility = true
+            handler.postDelayed({
+                if (isFinishing) return@postDelayed
+                Ui.dialog(this).setTitle("اجعل نور لانشر تظهر دائماً")
+                    .setMessage("جهازك لا يسمح بتغيير الواجهة من الإعدادات.\n\nفي الصفحة التالية اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها (On)، وستظهر نور لانشر عند تشغيل التلفاز وعند الضغط على زر Home.")
+                    .setPositiveButton("متابعة") { _, _ -> AutoStart.openAccessibility(this) }
+                    .setNegativeButton("لاحقاً", null)
+                    .show()
+            }, 1500)
+            return
+        }
         prefs.askedDefaultHome = true
         handler.postDelayed({
             if (isFinishing) return@postDelayed

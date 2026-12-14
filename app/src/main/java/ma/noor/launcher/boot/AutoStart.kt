@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import ma.noor.launcher.MainActivity
@@ -95,6 +96,18 @@ object AutoStart {
                 .setMessage(
                     "هذا الجهاز لا يعرض صفحة هذا الإذن.\n\nيمكن تفعيله مرة واحدة من حاسوب متصل بنفس الشبكة عبر الأمر:\n\n$ADB_OVERLAY"
                 )
+                .setPositiveButton("حسناً", null).show()
+        }
+    }
+
+    /** يفتح صفحة «إمكانية الوصول» لتفعيل خدمة نور لانشر (تعمل على كل الأجهزة، بدون adb). */
+    fun openAccessibility(a: Activity) {
+        try {
+            a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Toast.makeText(a, "اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Ui.dialog(a).setTitle("إمكانية الوصول")
+                .setMessage("افتح: Settings ← Device Preferences ← Accessibility ← نور لانشر - الواجهة الرئيسية ← On")
                 .setPositiveButton("حسناً", null).show()
         }
     }

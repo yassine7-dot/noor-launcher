@@ -110,6 +110,19 @@
                 android:value="Launcher: bring the home screen to front when the TV is switched on" />
         </service>
 
+        <service
+            android:name=".boot.HomeRedirectService"
+            android:exported="false"
+            android:label="@string/home_redirect_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_redirect" />
+        </service>
+
         <activity
             android:name=".boot.FakeHomeActivity"
             android:enabled="false"

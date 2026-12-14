@@ -43,6 +43,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("asked_home", false)
         set(v) = sp.edit().putBoolean("asked_home", v).apply()
 
+    var askedAccessibility: Boolean
+        get() = sp.getBoolean("asked_a11y", false)
+        set(v) = sp.edit().putBoolean("asked_a11y", v).apply()
+
     fun prayerOffset(i: Int) = sp.getInt("off_$i", 0)
     fun setPrayerOffset(i: Int, v: Int) = sp.edit().putInt("off_$i", v).apply()
 
