@@ -17,6 +17,14 @@ object L {
 
     fun init(ctx: Context) {
         lang = Prefs(ctx).language
+        Locale.setDefault(locale())
+    }
+
+    /** ar-MA يستعمل الأرقام العادية 0-9 */
+    fun locale(): Locale = when (lang) {
+        "fr" -> Locale("fr", "MA")
+        "en" -> Locale("en")
+        else -> Locale("ar", "MA")
     }
 
     fun t(ar: String, fr: String, en: String): String = when (lang) {
@@ -31,12 +39,15 @@ object L {
     /** يطبّق اللغة واتجاه الكتابة على شاشة (يُستدعى قبل setContentView). */
     @Suppress("DEPRECATION")
     fun apply(a: Activity) {
-        val locale = Locale(lang)
+        val locale = locale()
+        Locale.setDefault(locale)
         val res = a.resources
         val cfg = Configuration(res.configuration)
         cfg.setLocale(locale)
         cfg.setLayoutDirection(locale)
         res.updateConfiguration(cfg, res.displayMetrics)
+        // اتجاه الكتابة: من اليمين لليسار للعربية، ومن اليسار لليمين للفرنسية والإنجليزية
+        a.window.decorView.layoutDirection = dir()
     }
 
     /** تغيير اللغة يعيد تشغيل الواجهة حتى تتغير كل النصوص. */

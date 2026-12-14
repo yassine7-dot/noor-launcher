@@ -21,7 +21,7 @@ object Prayer {
     const val ASR = 3
     const val MAGHRIB = 4
     const val ISHA = 5
-    val NAMES = arrayOf(L.t("الفجر", "Fajr", "Fajr"), L.t("الشروق", "Chourouq", "Sunrise"), L.t("الظهر", "Dhohr", "Dhuhr"), L.t("العصر", "Asr", "Asr"), L.t("المغرب", "Maghrib", "Maghrib"), L.t("العشاء", "Icha", "Isha"))
+    val NAMES = arrayOf(L.t("الفجر", "Fajr", "Fajr"), L.t("الشروق", "Lever", "Sunrise"), L.t("الظهر", "Dhohr", "Dhuhr"), L.t("العصر", "Asr", "Asr"), L.t("المغرب", "Maghrib", "Maghrib"), L.t("العشاء", "Icha", "Isha"))
     /** الصلوات الخمس (بدون الشروق) */
     val FIVE = intArrayOf(FAJR, DHUHR, ASR, MAGHRIB, ISHA)
 }
