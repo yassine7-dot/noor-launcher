@@ -29,6 +29,8 @@ class SettingsActivity : Activity() {
         setContentView(R.layout.activity_settings)
         prefs = Prefs(this)
         list = findViewById(R.id.list)
+        findViewById<TextView>(R.id.appInfo).text =
+            "نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this) + "  •  Powered by YASSINE BIYI"
         build()
         list.getChildAt(0)?.requestFocus()
     }
@@ -46,6 +48,7 @@ class SettingsActivity : Activity() {
         row("طريقة حساب أوقات الصلاة", CalcMethod.from(prefs.method).label) { pickMethod() }
         row("تصحيح أوقات الصلاة يدوياً (دقائق)", offsetsSummary()) { pickOffsetPrayer() }
         row("تصحيح التاريخ الهجري", signed(prefs.hijriAdjust) + " يوم") { pickHijri() }
+        row("تصحيح الساعة", AppClock.label(prefs.clockMode)) { pickClock() }
         row("صيغة الساعة", if (prefs.use24h) "24 ساعة" else "12 ساعة") {
             prefs.use24h = !prefs.use24h; build()
         }
@@ -80,9 +83,9 @@ class SettingsActivity : Activity() {
         row("البحث عن تحديث", "النسخة " + ma.noor.launcher.update.Updater.currentVersion(this)) {
             ma.noor.launcher.update.Updater.check(this, manual = true)
         }
-        row("حول التطبيق", "نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this)) {
-            Ui.dialog(this).setTitle("نور لانشر")
-                .setMessage("واجهة لأجهزة Android TV Box مع الساعة وأوقات الصلاة والإذاعات المغربية وإذاعات القرآن الكريم.\n\nأوقات الصلاة محسوبة فلكياً حسب موقعك، يمكنك تعديلها بالدقائق لتطابق تقويم وزارة الأوقاف.")
+        row("حول التطبيق", "تطوير ياسين بيي • " + ma.noor.launcher.update.Updater.currentVersion(this)) {
+            Ui.dialog(this).setTitle("نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this))
+                .setMessage("واجهة لأجهزة Android TV Box مع الساعة وأوقات الصلاة والإذاعات المغربية وإذاعات القرآن الكريم.\n\nأوقات الصلاة محسوبة فلكياً حسب موقعك، يمكنك تعديلها بالدقائق لتطابق تقويم وزارة الأوقاف.\n\nتصميم وتطوير: ياسين بيي\nPowered by YASSINE BIYI\n\n© 2026 YASSINE BIYI — جميع الحقوق محفوظة")
                 .setPositiveButton("حسناً", null).show()
         }
         list.getChildAt(focusedIndex.coerceAtMost(list.childCount - 1))?.requestFocus()
@@ -162,6 +165,18 @@ class SettingsActivity : Activity() {
         Ui.dialog(this).setTitle("تصحيح ${Prayer.NAMES[p]}")
             .setSingleChoiceItems(labels, values.indexOf(prefs.prayerOffset(p))) { d, i ->
                 prefs.setPrayerOffset(p, values[i]); d.dismiss(); changed()
+            }.show()
+    }
+
+    private fun pickClock() {
+        val modes = AppClock.MODES
+        Ui.dialog(this).setTitle("تصحيح الساعة")
+            .setSingleChoiceItems(modes.map { AppClock.label(it) }.toTypedArray(), modes.indexOf(prefs.clockMode).coerceAtLeast(0)) { d, i ->
+                prefs.clockMode = modes[i]
+                AppClock.apply(this)
+                d.dismiss(); changed()
+                val c = java.util.Calendar.getInstance()
+                Toast.makeText(this, "الساعة الآن: " + String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)), Toast.LENGTH_LONG).show()
             }.show()
     }
 

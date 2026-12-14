@@ -166,6 +166,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        AppClock.apply(this)
         timesKey = "" // إعادة الحساب في حال تغيرت الإعدادات
         btnCity.text = prefs.cityName
         handler.removeCallbacks(ticker)

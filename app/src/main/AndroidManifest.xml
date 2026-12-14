@@ -31,6 +31,7 @@
     </queries>
 
     <application
+        android:name=".NoorApp"
         android:allowBackup="true"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"

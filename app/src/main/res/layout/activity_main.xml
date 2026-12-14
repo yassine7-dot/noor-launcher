@@ -27,21 +27,6 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:src="@drawable/ic_mosque" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="20dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="نور"
-            android:textColor="@color/text"
-            android:textSize="20sp" />
-
         <TextView
             android:id="@+id/navHome"
             android:layout_width="wrap_content"
@@ -57,21 +42,6 @@
             android:textSize="16sp" />
 
         <TextView
-            android:id="@+id/navRadio"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/tab_bg"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="الإذاعات"
-            android:textColor="@color/tab_text"
-            android:textSize="16sp" />
-
-        <TextView
             android:id="@+id/navApps"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
@@ -83,6 +53,21 @@
             android:paddingStart="18dp"
             android:paddingEnd="18dp"
             android:text="التطبيقات"
+            android:textColor="@color/tab_text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/navRadio"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/tab_bg"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="الإذاعات"
             android:textColor="@color/tab_text"
             android:textSize="16sp" />
 
@@ -263,6 +248,86 @@
         android:layout_marginEnd="-5dp"
         android:orientation="horizontal" />
 
+    <!-- التطبيقات -->
+    <TextView
+        style="@style/SectionTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="تطبيقاتك" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="118dp"
+        android:layout_marginTop="0dp"
+        android:clipChildren="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/appsRow"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="-7dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false" />
+
+        <LinearLayout
+            android:layout_width="72dp"
+            android:layout_height="100dp"
+            android:layout_marginStart="8dp"
+            android:clipChildren="false"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/btnAddApps"
+                style="@style/Card"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_add" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="إضافة"
+                    android:textColor="@color/text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnAllApps"
+                style="@style/Card"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="6dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_apps" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="الكل"
+                    android:textColor="@color/text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
     <!-- استمع الآن -->
     <TextView
         style="@style/SectionTitle"
@@ -409,76 +474,5 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- التطبيقات -->
-    <TextView
-        style="@style/SectionTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="تطبيقاتك" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="84dp"
-        android:layout_marginTop="0dp"
-        android:clipChildren="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/appsRow"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="-7dp"
-            android:layout_weight="1"
-            android:clipChildren="false"
-            android:clipToPadding="false" />
-
-        <LinearLayout
-            android:id="@+id/btnAddApps"
-            style="@style/Card"
-            android:layout_width="78dp"
-            android:layout_height="66dp"
-            android:layout_marginStart="8dp"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_add" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:text="إضافة"
-                android:textColor="@color/text"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/btnAllApps"
-            style="@style/Card"
-            android:layout_width="78dp"
-            android:layout_height="66dp"
-            android:layout_marginStart="8dp"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_apps" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:text="الكل"
-                android:textColor="@color/text"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
 </LinearLayout>
 </ScrollView>

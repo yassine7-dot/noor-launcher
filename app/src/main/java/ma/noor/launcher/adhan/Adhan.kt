@@ -57,6 +57,7 @@ object AdhanScheduler {
 
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_TIMEZONE_CHANGED) ma.noor.launcher.AppClock.onSystemTimeZoneChanged(ctx)
         if (intent.action == AdhanScheduler.ACTION_ADHAN) {
             val idx = intent.getIntExtra("idx", -1)
             val time = intent.getLongExtra("time", 0)
