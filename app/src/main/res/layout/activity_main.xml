@@ -1,8 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_main"
+    android:background="@drawable/bg_main">
+
+    <ImageView
+        android:id="@+id/wallpaper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/wallScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/wall_scrim"
+        android:visibility="gone" />
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:clipChildren="false"
     android:fillViewport="true"
     android:layoutDirection="rtl"
@@ -258,7 +277,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="118dp"
+        android:layout_height="98dp"
         android:layout_marginTop="0dp"
         android:clipChildren="false"
         android:gravity="center_vertical"
@@ -275,7 +294,7 @@
 
         <LinearLayout
             android:layout_width="72dp"
-            android:layout_height="100dp"
+            android:layout_height="77dp"
             android:layout_marginStart="8dp"
             android:clipChildren="false"
             android:orientation="vertical">
@@ -338,15 +357,15 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="70dp"
+        android:layout_marginTop="6dp"
         android:clipChildren="false"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <LinearLayout
             android:id="@+id/btnQuran"
-            android:layout_width="230dp"
+            android:layout_width="260dp"
             android:layout_height="match_parent"
             android:background="@drawable/card_quran"
             android:clickable="true"
@@ -357,8 +376,8 @@
             android:paddingEnd="16dp">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:src="@drawable/ic_book" />
 
             <LinearLayout
@@ -373,20 +392,20 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="القرآن الكريم"
                     android:textColor="@color/text"
-                    android:textSize="17sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="تشغيل مباشر"
                     android:textColor="#CCFFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/btnRadios"
-            android:layout_width="230dp"
+            android:layout_width="260dp"
             android:layout_height="match_parent"
             android:layout_marginStart="14dp"
             android:background="@drawable/card_morocco"
@@ -398,8 +417,8 @@
             android:paddingEnd="16dp">
 
             <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:src="@drawable/ic_radio" />
 
             <LinearLayout
@@ -414,14 +433,14 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="الإذاعات المغربية"
                     android:textColor="@color/text"
-                    android:textSize="17sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="أكثر من 15 إذاعة"
                     android:textColor="#CCFFFFFF"
-                    android:textSize="13sp" />
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -462,17 +481,18 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:textColor="@color/text"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
 
             <ImageView
                 android:id="@+id/btnPlayStop"
                 style="@style/Pill"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:padding="11dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:padding="13dp"
                 android:src="@drawable/ic_play" />
         </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>
 </ScrollView>
+</FrameLayout>

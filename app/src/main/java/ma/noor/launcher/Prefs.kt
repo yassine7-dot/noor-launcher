@@ -48,6 +48,18 @@ class Prefs(ctx: Context) {
         get() = sp.getString("clock_mode", "auto")!!
         set(v) = sp.edit().putString("clock_mode", v).apply()
 
+    var wallpaperOn: Boolean
+        get() = sp.getBoolean("wall_on", true)
+        set(v) = sp.edit().putBoolean("wall_on", v).apply()
+
+    var wallpaperTime: Long
+        get() = sp.getLong("wall_time", 0L)
+        set(v) = sp.edit().putLong("wall_time", v).apply()
+
+    var wallpaperIndex: Int
+        get() = sp.getInt("wall_idx", 0)
+        set(v) = sp.edit().putInt("wall_idx", v).apply()
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit().putLong("last_update_check", v).apply()
