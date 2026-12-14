@@ -96,18 +96,13 @@ class MainActivity : Activity() {
         val btnSettings = findViewById<View>(R.id.btnSettings)
         val btnQuran = findViewById<View>(R.id.btnQuran)
         val btnRadios = findViewById<View>(R.id.btnRadios)
-        val btnAllApps = findViewById<View>(R.id.btnAllApps)
-        val btnAddApps = findViewById<View>(R.id.btnAddApps)
-        Ui.zoom(btnAddApps, 1.08f)
-        btnAddApps.setOnClickListener { AppsActivity.pick(this) }
         listOf(btnCity, btnSettings, btnPlayStop).forEach { Ui.zoom(it, 1.1f) }
-        listOf(btnQuran, btnRadios, btnAllApps).forEach { Ui.zoom(it, 1.08f) }
+        listOf(btnQuran, btnRadios).forEach { Ui.zoom(it, 1.08f) }
 
         btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnQuran.setOnClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)) }
         btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java)) }
-        btnAllApps.setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
         btnPlayStop.setOnClickListener {
             if (RadioState.isActive) RadioState.stop(this)
             else {
@@ -122,7 +117,11 @@ class MainActivity : Activity() {
         rv.setHasFixedSize(true)
         rv.itemAnimator = null
         appsAdapter = AppAdapter(false, { Ui.launch(this, it) }, { Ui.appMenu(this, it) { showApps(AppsRepo.cache) } })
-        rv.adapter = appsAdapter
+        val actions = ma.noor.launcher.apps.ActionAdapter(listOf(
+            Triple(R.drawable.ic_add, getString(R.string.add)) { AppsActivity.pick(this) },
+            Triple(R.drawable.ic_apps, getString(R.string.all)) { startActivity(Intent(this, AppsActivity::class.java)) },
+        ))
+        rv.adapter = androidx.recyclerview.widget.ConcatAdapter(appsAdapter, actions)
         showApps(AppsRepo.cache)
 
         btnQuran.requestFocus()
