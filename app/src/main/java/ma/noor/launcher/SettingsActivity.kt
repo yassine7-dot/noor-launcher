@@ -77,7 +77,10 @@ class SettingsActivity : Activity() {
         row("إعدادات الجهاز (Wi-Fi، الصوت، …)", "") {
             Ui.safeStart(this, Intent(Settings.ACTION_SETTINGS))
         }
-        row("حول التطبيق", "نور لانشر 1.0") {
+        row("البحث عن تحديث", "النسخة " + ma.noor.launcher.update.Updater.currentVersion(this)) {
+            ma.noor.launcher.update.Updater.check(this, manual = true)
+        }
+        row("حول التطبيق", "نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this)) {
             Ui.dialog(this).setTitle("نور لانشر")
                 .setMessage("واجهة لأجهزة Android TV Box مع الساعة وأوقات الصلاة والإذاعات المغربية وإذاعات القرآن الكريم.\n\nأوقات الصلاة محسوبة فلكياً حسب موقعك، يمكنك تعديلها بالدقائق لتطابق تقويم وزارة الأوقاف.")
                 .setPositiveButton("حسناً", null).show()

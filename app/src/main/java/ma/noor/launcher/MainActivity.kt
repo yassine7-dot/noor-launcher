@@ -174,6 +174,7 @@ class MainActivity : Activity() {
         updateNowPlaying()
         AppsRepo.loadAsync(this) { showApps(it) }
         AdhanScheduler.schedule(this)
+        ma.noor.launcher.update.Updater.autoCheck(this)
     }
 
     override fun onPause() {

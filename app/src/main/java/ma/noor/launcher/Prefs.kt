@@ -43,6 +43,10 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("asked_home", false)
         set(v) = sp.edit().putBoolean("asked_home", v).apply()
 
+    var lastUpdateCheck: Long
+        get() = sp.getLong("last_update_check", 0L)
+        set(v) = sp.edit().putLong("last_update_check", v).apply()
+
     var askedAccessibility: Boolean
         get() = sp.getBoolean("asked_a11y", false)
         set(v) = sp.edit().putBoolean("asked_a11y", v).apply()
