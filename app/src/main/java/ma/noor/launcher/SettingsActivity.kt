@@ -51,10 +51,8 @@ class SettingsActivity : Activity() {
         row("خلفية الطبيعة (تتجدد كل يوم)", if (prefs.wallpaperOn) "مفعّلة" else "متوقفة") {
             prefs.wallpaperOn = !prefs.wallpaperOn; build()
         }
-        if (prefs.wallpaperOn) row("صورة خلفية أخرى", "") {
-            prefs.wallpaperTime = 0L
-            prefs.wallpaperIndex = (prefs.wallpaperIndex + 1) % 8
-            Toast.makeText(this, "ستتغير الخلفية عند الرجوع إلى الواجهة", Toast.LENGTH_SHORT).show()
+        if (prefs.wallpaperOn) row("اختيار الخلفية", if (prefs.wallpaperFixed.isEmpty()) "تلقائي كل يوم" else "صورة مختارة") {
+            startActivity(Intent(this, WallpaperPickerActivity::class.java))
         }
         row("تصحيح الساعة", AppClock.label(prefs.clockMode)) { pickClock() }
         row("صيغة الساعة", if (prefs.use24h) "24 ساعة" else "12 ساعة") {

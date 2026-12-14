@@ -56,6 +56,15 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("wall_time", 0L)
         set(v) = sp.edit().putLong("wall_time", v).apply()
 
+    /** صورة ثابتة اختارها المستعمل ("" = تلقائي كل يوم) */
+    var wallpaperFixed: String
+        get() = sp.getString("wall_fixed", "")!!
+        set(v) = sp.edit().putString("wall_fixed", v).apply()
+
+    var wallpaperBase: String
+        get() = sp.getString("wall_base", "")!!
+        set(v) = sp.edit().putString("wall_base", v).apply()
+
     var wallpaperIndex: Int
         get() = sp.getInt("wall_idx", 0)
         set(v) = sp.edit().putInt("wall_idx", v).apply()
