@@ -25,6 +25,7 @@ class AppsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.apply(this)
         setContentView(R.layout.activity_apps)
         prefs = Prefs(this)
         pickMode = intent.getBooleanExtra(EXTRA_PICK, false)
@@ -36,7 +37,7 @@ class AppsActivity : Activity() {
         rv.itemAnimator = null
 
         adapter = if (pickMode) {
-            findViewById<TextView>(R.id.title).text = "اختر تطبيقات الشاشة الرئيسية"
+            findViewById<TextView>(R.id.title).text = L.t("اختر تطبيقات الشاشة الرئيسية", "Choisir les applications de l'accueil", "Choose home screen apps")
             // أول مرة: نبدأ من التطبيقات المعروضة حالياً
             if (prefs.favorites.isEmpty()) prefs.favorites = AppsRepo.cache.take(14).map { it.pkg }
             AppAdapter(true, ::toggle, { Ui.appMenu(this, it) { refresh() } }, { prefs.favorites.contains(it.pkg) })
@@ -75,7 +76,7 @@ class AppsActivity : Activity() {
 
     private fun updateHint() {
         hint.text = if (pickMode)
-            "اضغط OK لإضافة ✓ أو إزالة التطبيق • المختار: ${prefs.favorites.size} • زر الرجوع للانتهاء"
-        else "اضغط مطوّلاً على OK أو زر القائمة لإضافة تطبيق إلى الشاشة الرئيسية"
+            L.t("اضغط OK لإضافة ✓ أو إزالة التطبيق • المختار: ", "OK pour ajouter ✓ ou retirer • Choisies : ", "Press OK to add ✓ or remove • Selected: ") + prefs.favorites.size + L.t(" • زر الرجوع للانتهاء", " • Retour pour terminer", " • Back when done")
+        else L.t("اضغط مطوّلاً على OK أو زر القائمة لإضافة تطبيق إلى الشاشة الرئيسية", "Appui long sur OK ou touche Menu pour ajouter une application à l'accueil", "Long-press OK or the Menu key to add an app to the home screen")
     }
 }

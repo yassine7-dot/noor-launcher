@@ -68,15 +68,41 @@ object Wallpaper {
 
     private fun download(a: Activity, base: String): Boolean {
         val tmp = File(a.filesDir, "wallpaper.tmp")
-        val ok = fetch("https://www.bing.com${base}_UHD.jpg", tmp) || fetch("https://www.bing.com${base}_1920x1080.jpg", tmp)
+        val ok = if (base.startsWith(COMMONS)) {
+            val title = base.removePrefix(COMMONS)
+            listOf(3840, 2560, 1920).any { w -> commonsUrl(title, w)?.let { fetch(it, tmp) } == true }
+        } else {
+            fetch("https://www.bing.com${base}_UHD.jpg", tmp) || fetch("https://www.bing.com${base}_1920x1080.jpg", tmp)
+        }
         return ok && tmp.renameTo(file(a))
     }
+
+    const val COMMONS = "commons:"
+    const val UA = "NoorTvLauncher/1.1 (https://github.com/yassine7-dot/noor-launcher)"
+
+    /** رابط صورة من Wikimedia Commons بعرض معيّن (أو الأصل إن كان أصغر). */
+    fun commonsUrl(title: String, width: Int): String? = try {
+        val q = java.net.URLEncoder.encode(title, "UTF-8")
+        val txt = get("https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url&iiurlwidth=$width&titles=$q")
+        val pages = JSONObject(txt!!).getJSONObject("query").getJSONObject("pages")
+        val ii = pages.getJSONObject(pages.keys().next()).getJSONArray("imageinfo").getJSONObject(0)
+        ii.optString("thumburl").ifBlank { ii.optString("url") }.ifBlank { null }
+    } catch (_: Exception) { null }
+
+    fun get(url: String): String? = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 15000
+        c.setRequestProperty("User-Agent", UA)
+        val r = if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText() } else null
+        c.disconnect(); r
+    } catch (_: Exception) { null }
 
     fun fetch(url: String, out: File): Boolean = try {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 30000
-        c.setRequestProperty("User-Agent", "NoorTvLauncher")
+        c.setRequestProperty("User-Agent", UA)
         val ok = c.responseCode in 200..299 && run {
             c.inputStream.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
             out.length() > 20_000

@@ -1,5 +1,7 @@
 package ma.noor.launcher.boot
 
+import ma.noor.launcher.L
+
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -92,11 +94,11 @@ object AutoStart {
             false
         }
         if (!ok) {
-            Ui.dialog(a).setTitle("إذن الظهور فوق التطبيقات")
+            Ui.dialog(a).setTitle(L.t("إذن الظهور فوق التطبيقات", "Superposition sur d'autres apps", "Display over other apps"))
                 .setMessage(
-                    "هذا الجهاز لا يعرض صفحة هذا الإذن.\n\nيمكن تفعيله مرة واحدة من حاسوب متصل بنفس الشبكة عبر الأمر:\n\n$ADB_OVERLAY"
+                    L.t("هذا الجهاز لا يعرض صفحة هذا الإذن.\n\nيمكن تفعيله مرة واحدة من حاسوب متصل بنفس الشبكة عبر الأمر:\n\n", "Cet appareil n'affiche pas cette autorisation.\n\nActivez-la une fois depuis un ordinateur sur le même réseau avec :\n\n", "This device doesn't show this permission page.\n\nEnable it once from a computer on the same network with:\n\n") + ADB_OVERLAY
                 )
-                .setPositiveButton("حسناً", null).show()
+                .setPositiveButton(L.t("حسناً", "OK", "OK"), null).show()
         }
     }
 
@@ -104,11 +106,11 @@ object AutoStart {
     fun openAccessibility(a: Activity) {
         try {
             a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(a, "اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها", Toast.LENGTH_LONG).show()
+            Toast.makeText(a, L.t("اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها", "Choisissez « نور لانشر - الواجهة الرئيسية » puis activez-le", "Choose \"نور لانشر - الواجهة الرئيسية\" and turn it on"), Toast.LENGTH_LONG).show()
         } catch (_: Exception) {
-            Ui.dialog(a).setTitle("إمكانية الوصول")
-                .setMessage("افتح: Settings ← Device Preferences ← Accessibility ← نور لانشر - الواجهة الرئيسية ← On")
-                .setPositiveButton("حسناً", null).show()
+            Ui.dialog(a).setTitle(L.t("إمكانية الوصول", "Accessibilité", "Accessibility"))
+                .setMessage(L.t("افتح: Settings ← Device Preferences ← Accessibility ← نور لانشر - الواجهة الرئيسية ← On", "Ouvrez : Settings → Device Preferences → Accessibility → نور لانشر - الواجهة الرئيسية → On", "Open: Settings → Device Preferences → Accessibility → نور لانشر - الواجهة الرئيسية → On"))
+                .setPositiveButton(L.t("حسناً", "OK", "OK"), null).show()
         }
     }
 
@@ -176,12 +178,12 @@ class WakeService : Service() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "تشغيل الواجهة تلقائياً", NotificationManager.IMPORTANCE_MIN))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, L.t("تشغيل الواجهة تلقائياً", "Ouverture automatique", "Auto open"), NotificationManager.IMPORTANCE_MIN))
         }
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mosque)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("تُفتح الواجهة تلقائياً عند تشغيل التلفاز")
+            .setContentText(L.t("تُفتح الواجهة تلقائياً عند تشغيل التلفاز", "S'ouvre automatiquement à l'allumage de la TV", "Opens automatically when the TV turns on"))
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .build()

@@ -69,6 +69,10 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("wall_idx", 0)
         set(v) = sp.edit().putInt("wall_idx", v).apply()
 
+    var language: String
+        get() = sp.getString("language", "ar")!!
+        set(v) = sp.edit().putString("language", v).commit().let { }
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit().putLong("last_update_check", v).apply()

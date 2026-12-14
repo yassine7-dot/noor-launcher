@@ -1,5 +1,7 @@
 package ma.noor.launcher.radio
 
+import ma.noor.launcher.L
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -71,7 +73,7 @@ class RadioService : Service() {
                 val st = current ?: return
                 if (isPlaying) {
                     RadioState.set(st, RadioState.Status.PLAYING)
-                    notifyFg(st.name, "يُذاع الآن")
+                    notifyFg(st.name, L.t("يُذاع الآن", "En direct", "Now playing"))
                 }
             }
 
@@ -90,7 +92,7 @@ class RadioService : Service() {
             ACTION_PLAY -> {
                 val st = RadioState.requested
                 if (st == null) { stopAll(); return START_NOT_STICKY }
-                notifyFg(st.name, "جارٍ التحميل…")
+                notifyFg(st.name, L.t("جارٍ التحميل…", "Chargement…", "Loading…"))
                 play(st)
             }
             ACTION_STOP -> stopAll()
@@ -117,7 +119,7 @@ class RadioService : Service() {
         if (!searched && st.search != null) {
             searched = true
             val tk = token
-            RadioState.set(st, RadioState.Status.LOADING, "جارٍ البحث عن رابط البث…")
+            RadioState.set(st, RadioState.Status.LOADING, L.t("جارٍ البحث عن رابط البث…", "Recherche du flux…", "Looking for the stream…"))
             io.execute {
                 val u = RadioBrowser.findUrl(st)
                 main.post {
@@ -146,7 +148,7 @@ class RadioService : Service() {
     private fun fail(st: Station) {
         prefs.setResolvedUrl(st.id, null)
         player.stop()
-        RadioState.set(st, RadioState.Status.ERROR, "تعذر تشغيل «${st.name}» — تحقق من الإنترنت أو جرّب إذاعة أخرى")
+        RadioState.set(st, RadioState.Status.ERROR, L.t("تعذر تشغيل «", "Lecture impossible « ", "Couldn't play \"") + st.name + L.t("» — تحقق من الإنترنت أو جرّب إذاعة أخرى", " » — vérifiez Internet ou essayez une autre radio", "\" — check the Internet or try another radio"))
         current = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -163,7 +165,7 @@ class RadioService : Service() {
     private fun notifyFg(title: String, text: String) {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "الإذاعة", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, L.t("الإذاعة", "Radio", "Radio"), NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -179,7 +181,7 @@ class RadioService : Service() {
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(R.drawable.ic_stop, "إيقاف", stop)
+            .addAction(R.drawable.ic_stop, L.t("إيقاف", "Arrêter", "Stop"), stop)
             .build()
         ServiceCompat.startForeground(
             this, NOTIF_ID, n,

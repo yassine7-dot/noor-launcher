@@ -13,22 +13,41 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import ma.noor.launcher.radio.RadioBrowser
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
-/** معرض صور الخلفية: يختار المستعمل صورة طبيعة بالريموت، أو «تلقائي» لصورة جديدة كل يوم. */
+/**
+ * معرض الخلفيات: أقسام (ثلج، بحار، جبال، غابات، صحراء…) من صور Wikimedia Commons المختارة (Featured)،
+ * وصور اليوم من Bing، وخيار «تلقائي».
+ */
 class WallpaperPickerActivity : Activity() {
-    private class Item(val base: String, val title: String)
+    private class Item(val key: String, val thumb: String, val title: String)
+    private class Theme(val label: String, val query: String?)
+
+    private val themes by lazy {
+        listOf(
+            Theme(L.t("ثلج", "Neige", "Snow"), "snow winter landscape"),
+            Theme(L.t("بحار وشواطئ", "Mer et plages", "Sea & beaches"), "sea coast beach"),
+            Theme(L.t("جبال", "Montagnes", "Mountains"), "mountain landscape"),
+            Theme(L.t("غابات", "Forêts", "Forests"), "forest trees"),
+            Theme(L.t("بحيرات", "Lacs", "Lakes"), "lake reflection"),
+            Theme(L.t("شلالات", "Cascades", "Waterfalls"), "waterfall"),
+            Theme(L.t("صحراء", "Désert", "Desert"), "desert dunes"),
+            Theme(L.t("سماء ونجوم", "Ciel et étoiles", "Sky & stars"), "night sky stars milky way"),
+            Theme(L.t("صور اليوم", "Images du jour", "Pictures of the day"), null),
+        )
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val pool = Executors.newFixedThreadPool(4)
@@ -37,42 +56,54 @@ class WallpaperPickerActivity : Activity() {
     private lateinit var adapter: Adapter
     private lateinit var status: TextView
     private lateinit var prefs: Prefs
+    private lateinit var tabs: LinearLayout
+    private var loadId = 0
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.apply(this)
         prefs = Prefs(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_main)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(56), dp(22), dp(56), 0)
+            layoutDirection = L.dir()
+            setPadding(dp(48), dp(18), dp(48), 0)
         }
         root.addView(TextView(this).apply {
-            text = "اختيار الخلفية"
-            textSize = 28f
+            text = L.t("اختيار الخلفية", "Choisir le fond d'écran", "Choose wallpaper")
+            textSize = 26f
             setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         })
+        // أقسام الصور
+        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(4)) }
+        val auto = tab(L.t("تلقائي", "Automatique", "Automatic")) { chooseAuto() }
+        tabs.addView(auto)
+        themes.forEachIndexed { i, th -> tabs.addView(tab(th.label) { select(i) }) }
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            addView(tabs)
+        })
         status = TextView(this).apply {
-            text = "جارٍ تحميل الصور…"
-            textSize = 15f
+            textSize = 14f
             setTextColor(0xFF9B9BA4.toInt())
+            setPadding(dp(4), dp(4), 0, 0)
         }
         root.addView(status)
         val rv = RecyclerView(this).apply {
             layoutManager = GridLayoutManager(this@WallpaperPickerActivity, 4)
             clipToPadding = false
-            setPadding(0, dp(12), 0, dp(24))
+            setPadding(0, dp(6), 0, dp(24))
         }
         adapter = Adapter()
         rv.adapter = adapter
         root.addView(rv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
-        items.add(Item("", "تلقائي: صورة جديدة كل يوم"))
-        adapter.notifyDataSetChanged()
-        load()
+        select(0)
+        tabs.getChildAt(1)?.requestFocus()
     }
 
     override fun onDestroy() {
@@ -80,58 +111,121 @@ class WallpaperPickerActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun load() {
+    private fun tab(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 16f
+        setTextColor(Color.WHITE)
+        setPadding(dp(18), dp(8), dp(18), dp(8))
+        background = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.WHITE) })
+            addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xFF30D158.toInt()) })
+            addState(intArrayOf(), GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0x33FFFFFF) })
+        }
+        isFocusable = true
+        isClickable = true
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }
+        setOnFocusChangeListener { v, has -> (v as TextView).setTextColor(if (has) Color.BLACK else Color.WHITE) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun select(i: Int) {
+        for (k in 0 until tabs.childCount) tabs.getChildAt(k).isSelected = k == i + 1
+        val th = themes[i]
+        val id = ++loadId
+        items.clear(); adapter.notifyDataSetChanged()
+        status.text = L.t("جارٍ تحميل الصور…", "Chargement des images…", "Loading pictures…")
         thread {
-            val found = LinkedHashMap<String, Item>()
-            val markets = listOf("en-US", "fr-FR", "en-GB", "de-DE", "ja-JP", "en-AU", "en-CA", "it-IT", "es-ES")
-            for (m in markets) for (idx in listOf(0, 7)) {
-                try {
-                    val txt = RadioBrowser.httpGet("https://www.bing.com/HPImageArchive.aspx?format=js&idx=$idx&n=8&mkt=$m", 8000) ?: continue
-                    val arr = JSONObject(txt).getJSONArray("images")
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        val base = o.optString("urlbase")
-                        val key = base.substringAfter("OHR.").substringBefore("_")
-                        if (base.isNotEmpty() && !found.containsKey(key)) {
-                            found[key] = Item(base, o.optString("title").ifBlank { o.optString("copyright").substringBefore("(").trim() })
-                        }
-                    }
-                } catch (_: Exception) { }
-                if (found.size >= 48) break
-            }
+            val found = if (th.query == null) bing() else commons(th.query)
             main.post {
-                if (isFinishing) return@post
-                items.addAll(found.values)
-                adapter.notifyDataSetChanged()
-                status.text = if (found.isEmpty()) "تعذّر تحميل الصور، تحقق من الإنترنت"
-                else "${found.size} صورة • اختر صورة بالريموت ثم اضغط OK"
+                if (isFinishing || id != loadId) return@post
+                items.clear(); items.addAll(found); adapter.notifyDataSetChanged()
+                status.text = if (found.isEmpty()) L.t("تعذّر تحميل الصور، تحقق من الإنترنت", "Impossible de charger les images, vérifiez Internet", "Couldn't load pictures, check the Internet")
+                else "${found.size} " + L.t("صورة • اختر صورة بالريموت ثم اضغط OK", "images • choisissez avec la télécommande puis OK", "pictures • pick one with the remote and press OK")
             }
         }
     }
 
-    private fun choose(it: Item) {
+    /** صور Featured من Wikimedia Commons، أفقية وبدقة عالية فقط. */
+    private fun commons(query: String): List<Item> {
+        val best = commonsIn(query, "Featured_pictures_on_Wikimedia_Commons")
+        if (best.size >= 16) return best
+        val seen = best.map { it.key }.toHashSet()
+        return best + commonsIn(query, "Quality_images").filter { seen.add(it.key) }
+    }
+
+    private fun commonsIn(query: String, category: String): List<Item> {
+        val q = URLEncoder.encode("$query incategory:$category filew:>2400", "UTF-8")
+        val txt = Wallpaper.get(
+            "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6" +
+                "&gsrlimit=60&gsrsearch=$q&prop=imageinfo&iiprop=url|size&iiurlwidth=500"
+        ) ?: return emptyList()
+        return try {
+            val pages = JSONObject(txt).getJSONObject("query").getJSONObject("pages")
+            val out = ArrayList<Pair<Int, Item>>()
+            for (k in pages.keys()) {
+                val pg = pages.getJSONObject(k)
+                val ii = pg.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
+                val w = ii.optInt("width"); val h = ii.optInt("height")
+                if (w < h * 1.3) continue // أفقية فقط
+                val title = pg.optString("title")
+                val name = title.removePrefix("File:").substringBeforeLast('.').replace('_', ' ')
+                out += pg.optInt("index", 999) to Item(Wallpaper.COMMONS + title, ii.optString("thumburl"), name)
+            }
+            out.sortedBy { it.first }.map { it.second }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    /** صور اليوم من Bing (عدة دول للحصول على صور أكثر). */
+    private fun bing(): List<Item> {
+        val found = LinkedHashMap<String, Item>()
+        for (m in listOf("en-US", "fr-FR", "en-GB", "de-DE", "ja-JP", "en-AU", "en-CA", "it-IT")) for (idx in listOf(0, 7)) {
+            try {
+                val txt = Wallpaper.get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=$idx&n=8&mkt=$m") ?: continue
+                val arr = JSONObject(txt).getJSONArray("images")
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val base = o.optString("urlbase")
+                    val key = base.substringAfter("OHR.").substringBefore("_")
+                    if (base.isNotEmpty() && !found.containsKey(key))
+                        found[key] = Item(base, "https://www.bing.com${base}_640x360.jpg",
+                            o.optString("title").ifBlank { o.optString("copyright").substringBefore("(").trim() })
+                }
+            } catch (_: Exception) { }
+            if (found.size >= 48) break
+        }
+        return found.values.toList()
+    }
+
+    private fun chooseAuto() {
         prefs.wallpaperOn = true
-        prefs.wallpaperFixed = it.base
-        if (it.base.isEmpty()) prefs.wallpaperTime = 0L
-        Toast.makeText(this, if (it.base.isEmpty()) "تم: صورة جديدة كل يوم" else "تم اختيار الخلفية، ستظهر بعد ثوانٍ", Toast.LENGTH_SHORT).show()
+        prefs.wallpaperFixed = ""
+        prefs.wallpaperTime = 0L
+        Toast.makeText(this, L.t("تم: صورة جديدة كل يوم", "OK : nouvelle image chaque jour", "Done: new picture every day"), Toast.LENGTH_SHORT).show()
         finish()
     }
 
-    private fun loadThumb(base: String, into: ImageView) {
-        into.tag = base
-        cache.get(base)?.let { into.setImageBitmap(it); return }
+    private fun choose(it: Item) {
+        prefs.wallpaperOn = true
+        prefs.wallpaperFixed = it.key
+        Toast.makeText(this, L.t("تم اختيار الخلفية، ستظهر بعد ثوانٍ", "Fond choisi, il apparaîtra dans quelques secondes", "Wallpaper chosen, it will appear in a few seconds"), Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun loadThumb(url: String, into: ImageView) {
+        into.tag = url
+        cache.get(url)?.let { into.setImageBitmap(it); return }
         into.setImageDrawable(null)
         pool.execute {
             val bmp = try {
-                val c = URL("https://www.bing.com${base}_640x360.jpg").openConnection() as HttpURLConnection
+                val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 10000; c.readTimeout = 15000
-                c.setRequestProperty("User-Agent", "NoorTvLauncher")
+                c.setRequestProperty("User-Agent", Wallpaper.UA)
                 val b = c.inputStream.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }) }
                 c.disconnect(); b
             } catch (_: Exception) { null }
             if (bmp != null) {
-                cache.put(base, bmp)
-                main.post { if (into.tag == base) into.setImageBitmap(bmp) }
+                cache.put(url, bmp)
+                main.post { if (into.tag == url) into.setImageBitmap(bmp) }
             }
         }
     }
@@ -178,17 +272,9 @@ class WallpaperPickerActivity : Activity() {
         override fun onBindViewHolder(h: VH, position: Int) {
             val it = items[position]
             h.label.text = it.title
-            if (it.base.isEmpty()) {
-                h.img.tag = ""
-                h.img.setImageDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF0F7A55.toInt(), 0xFF0E2230.toInt())))
-                h.label.textSize = 15f
-            } else {
-                h.label.textSize = 12f
-                loadThumb(it.base, h.img)
-            }
-            h.mark.visibility = if (prefs.wallpaperFixed == it.base) View.VISIBLE else View.GONE
+            loadThumb(it.thumb, h.img)
+            h.mark.visibility = if (prefs.wallpaperFixed == it.key) View.VISIBLE else View.GONE
             h.box.setOnClickListener { _ -> choose(it) }
-            if (position == 0 && !h.box.hasFocus()) h.box.post { if (currentFocus == null) h.box.requestFocus() }
         }
     }
 }

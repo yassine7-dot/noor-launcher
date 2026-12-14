@@ -61,6 +61,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.apply(this)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
 
@@ -145,10 +146,10 @@ class MainActivity : Activity() {
             prefs.askedAccessibility = true
             handler.postDelayed({
                 if (isFinishing) return@postDelayed
-                Ui.dialog(this).setTitle("اجعل نور لانشر تظهر دائماً")
-                    .setMessage("جهازك لا يسمح بتغيير الواجهة من الإعدادات.\n\nفي الصفحة التالية اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها (On)، وستظهر نور لانشر عند تشغيل التلفاز وعند الضغط على زر Home.")
-                    .setPositiveButton("متابعة") { _, _ -> AutoStart.openAccessibility(this) }
-                    .setNegativeButton("لاحقاً", null)
+                Ui.dialog(this).setTitle(L.t("اجعل نور لانشر تظهر دائماً", "Afficher Noor Launcher en permanence", "Always show Noor Launcher"))
+                    .setMessage(L.t("جهازك لا يسمح بتغيير الواجهة من الإعدادات.\n\nفي الصفحة التالية اختر «نور لانشر - الواجهة الرئيسية» ثم فعّلها (On)، وستظهر نور لانشر عند تشغيل التلفاز وعند الضغط على زر Home.", "Votre appareil ne permet pas de changer l'écran d'accueil dans les paramètres.\n\nSur la page suivante, choisissez « نور لانشر - الواجهة الرئيسية » puis activez-le (On). Noor Launcher s'affichera à l'allumage de la TV et avec la touche Home.", "Your device doesn't let you change the home screen in settings.\n\nOn the next page, choose \"نور لانشر - الواجهة الرئيسية\" and turn it On. Noor Launcher will then appear when the TV turns on and when you press Home."))
+                    .setPositiveButton(L.t("متابعة", "Continuer", "Continue")) { _, _ -> AutoStart.openAccessibility(this) }
+                    .setNegativeButton(L.t("لاحقاً", "Plus tard", "Later"), null)
                     .show()
             }, 1500)
             return
@@ -156,10 +157,10 @@ class MainActivity : Activity() {
         prefs.askedDefaultHome = true
         handler.postDelayed({
             if (isFinishing) return@postDelayed
-            Ui.dialog(this).setTitle("اجعلها الواجهة الرئيسية")
-                .setMessage("حتى تظهر نور لانشر مباشرة عند تشغيل التلفاز، اختر «نور لانشر» ثم «دائماً» في النافذة التالية.")
-                .setPositiveButton("متابعة") { _, _ -> AutoStart.requestDefaultHome(this) }
-                .setNegativeButton("لاحقاً", null)
+            Ui.dialog(this).setTitle(L.t("اجعلها الواجهة الرئيسية", "Définir comme écran d'accueil", "Set as home screen"))
+                .setMessage(L.t("حتى تظهر نور لانشر مباشرة عند تشغيل التلفاز، اختر «نور لانشر» ثم «دائماً» في النافذة التالية.", "Pour afficher Noor Launcher dès l'allumage de la TV, choisissez « نور لانشر » puis « Toujours » dans la fenêtre suivante.", "To show Noor Launcher as soon as the TV turns on, choose \"نور لانشر\" then \"Always\" in the next window."))
+                .setPositiveButton(L.t("متابعة", "Continuer", "Continue")) { _, _ -> AutoStart.requestDefaultHome(this) }
+                .setNegativeButton(L.t("لاحقاً", "Plus tard", "Later"), null)
                 .show()
         }, 1500)
     }
@@ -169,7 +170,7 @@ class MainActivity : Activity() {
         AppClock.apply(this)
         Wallpaper.show(this, findViewById(R.id.wallpaper), findViewById(R.id.wallScrim))
         timesKey = "" // إعادة الحساب في حال تغيرت الإعدادات
-        btnCity.text = prefs.cityName
+        btnCity.text = L.city(prefs.cityName)
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         RadioState.addListener(radioListener)
@@ -206,7 +207,7 @@ class MainActivity : Activity() {
         val m = now.get(Calendar.MONTH)
         val d = now.get(Calendar.DAY_OF_MONTH)
         val h = Hijri.fromGregorian(y, m + 1, d, prefs.hijriAdjust)
-        dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} هـ"
+        dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} " + L.t("هـ", "H", "AH")
         dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
         dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
         highlighted = -2
@@ -224,7 +225,7 @@ class MainActivity : Activity() {
             ampm.visibility = View.GONE
         } else {
             clock.text = String.format(Locale.US, "%d:%02d", if (h % 12 == 0) 12 else h % 12, mi)
-            ampm.text = if (h < 12) "ص" else "م"
+            ampm.text = if (h < 12) L.t("ص", "AM", "AM") else L.t("م", "PM", "PM")
             ampm.visibility = View.VISIBLE
         }
         seconds.text = String.format(Locale.US, ":%02d", now.get(Calendar.SECOND))
@@ -235,7 +236,7 @@ class MainActivity : Activity() {
         val target = if (idx >= 0) times[idx] else tomorrowFajr
         if (idx < 0) idx = Prayer.FAJR
         nextName.text = Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h)
-        nextCountdown.text = "بعد " + Ui.fmtDuration(target - ms)
+        nextCountdown.text = L.t("بعد ", "dans ", "in ") + Ui.fmtDuration(target - ms)
         if (idx != highlighted) highlight(idx)
     }
 
@@ -254,8 +255,8 @@ class MainActivity : Activity() {
     private fun updateNowPlaying() {
         val st = RadioState.station
         npText.text = when (RadioState.status) {
-            RadioState.Status.IDLE -> StationRepo.last(prefs)?.let { "آخر إذاعة: ${it.name}" } ?: "لا يوجد تشغيل حالياً"
-            RadioState.Status.LOADING -> "جارٍ التحميل: ${st?.name ?: ""}"
+            RadioState.Status.IDLE -> StationRepo.last(prefs)?.let { L.t("آخر إذاعة: ", "Dernière radio : ", "Last radio: ") + it.name } ?: "لا يوجد تشغيل حالياً"
+            RadioState.Status.LOADING -> L.t("جارٍ التحميل: ", "Chargement : ", "Loading: ") + (st?.name ?: "")
             RadioState.Status.PLAYING -> st?.name ?: ""
             RadioState.Status.ERROR -> RadioState.message
         }

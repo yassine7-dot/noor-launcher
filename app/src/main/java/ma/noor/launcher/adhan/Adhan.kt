@@ -1,5 +1,7 @@
 package ma.noor.launcher.adhan
 
+import ma.noor.launcher.L
+
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -72,13 +74,13 @@ class AdhanReceiver : BroadcastReceiver() {
             .putExtra("idx", idx).putExtra("time", time)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("adhan") == null) {
-            nm.createNotificationChannel(NotificationChannel("adhan", "تنبيه الأذان", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel("adhan", L.t("تنبيه الأذان", "Alerte de l'adhan", "Adhan alert"), NotificationManager.IMPORTANCE_HIGH))
         }
         val pi = PendingIntent.getActivity(ctx, 3, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, "adhan")
             .setSmallIcon(R.drawable.ic_mosque)
-            .setContentTitle("حان الآن موعد أذان ${Prayer.NAMES[idx]}")
-            .setContentText(Prefs(ctx).cityName + " • " + Ui.fmtTime(time, Prefs(ctx).use24h))
+            .setContentTitle(L.t("حان الآن موعد أذان ", "C'est l'heure de l'adhan : ", "It's time for the adhan: ") + Prayer.NAMES[idx])
+            .setContentText(L.city(Prefs(ctx).cityName) + " • " + Ui.fmtTime(time, Prefs(ctx).use24h))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(pi, true)
@@ -97,6 +99,7 @@ class AdhanActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ma.noor.launcher.L.apply(this)
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -121,7 +124,7 @@ class AdhanActivity : Activity() {
         val time = i.getLongExtra("time", System.currentTimeMillis())
         val p = Prefs(this)
         findViewById<TextView>(R.id.aName).text = Prayer.NAMES[idx]
-        findViewById<TextView>(R.id.aInfo).text = "${p.cityName} • ${Ui.fmtTime(time, p.use24h)}"
+        findViewById<TextView>(R.id.aInfo).text = "${L.city(p.cityName)} • ${Ui.fmtTime(time, p.use24h)}"
     }
 
     private fun playSound() {

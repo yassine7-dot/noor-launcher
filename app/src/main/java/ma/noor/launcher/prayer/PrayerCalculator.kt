@@ -1,5 +1,7 @@
 package ma.noor.launcher.prayer
 
+import ma.noor.launcher.L
+
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.acos
@@ -19,7 +21,7 @@ object Prayer {
     const val ASR = 3
     const val MAGHRIB = 4
     const val ISHA = 5
-    val NAMES = arrayOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
+    val NAMES = arrayOf(L.t("الفجر", "Fajr", "Fajr"), L.t("الشروق", "Chourouq", "Sunrise"), L.t("الظهر", "Dhohr", "Dhuhr"), L.t("العصر", "Asr", "Asr"), L.t("المغرب", "Maghrib", "Maghrib"), L.t("العشاء", "Icha", "Isha"))
     /** الصلوات الخمس (بدون الشروق) */
     val FIVE = intArrayOf(FAJR, DHUHR, ASR, MAGHRIB, ISHA)
 }
@@ -35,15 +37,15 @@ enum class CalcMethod(
     val ishaMinutes: Int = 0,
     val adjust: IntArray = IntArray(6),
 ) {
-    MOROCCO("وزارة الأوقاف المغربية", 19.0, 17.0, 0, intArrayOf(0, 0, 5, 0, 5, 0)),
-    MWL("رابطة العالم الإسلامي", 18.0, 17.0),
-    UMM_AL_QURA("أم القرى - مكة", 18.5, 0.0, 90),
-    EGYPT("الهيئة المصرية للمساحة", 19.5, 17.5),
-    ALGERIA("وزارة الشؤون الدينية - الجزائر", 18.0, 17.0, 0, intArrayOf(0, 0, 0, 0, 3, 0)),
-    TUNISIA("تونس", 18.0, 18.0),
-    FRANCE("اتحاد مسلمي فرنسا (12°)", 12.0, 12.0),
-    ISNA("أمريكا الشمالية ISNA", 15.0, 15.0),
-    KARACHI("جامعة العلوم الإسلامية - كراتشي", 18.0, 18.0);
+    MOROCCO(L.t("وزارة الأوقاف المغربية", "Ministère des Habous (Maroc)", "Morocco Ministry of Habous"), 19.0, 17.0, 0, intArrayOf(0, 0, 5, 0, 5, 0)),
+    MWL(L.t("رابطة العالم الإسلامي", "Ligue islamique mondiale", "Muslim World League"), 18.0, 17.0),
+    UMM_AL_QURA(L.t("أم القرى - مكة", "Umm al-Qura - La Mecque", "Umm al-Qura - Mecca"), 18.5, 0.0, 90),
+    EGYPT(L.t("الهيئة المصرية للمساحة", "Autorité égyptienne", "Egyptian Authority"), 19.5, 17.5),
+    ALGERIA(L.t("وزارة الشؤون الدينية - الجزائر", "Ministère des Affaires religieuses - Algérie", "Ministry of Religious Affairs - Algeria"), 18.0, 17.0, 0, intArrayOf(0, 0, 0, 0, 3, 0)),
+    TUNISIA(L.t("تونس", "Tunisie", "Tunisia"), 18.0, 18.0),
+    FRANCE(L.t("اتحاد مسلمي فرنسا (12°)", "UOIF France (12°)", "UOIF France (12°)"), 12.0, 12.0),
+    ISNA(L.t("أمريكا الشمالية ISNA", "Amérique du Nord ISNA", "North America ISNA"), 15.0, 15.0),
+    KARACHI(L.t("جامعة العلوم الإسلامية - كراتشي", "Université des sciences islamiques - Karachi", "University of Islamic Sciences - Karachi"), 18.0, 18.0);
 
     companion object {
         fun from(name: String?): CalcMethod = values().firstOrNull { it.name == name } ?: MOROCCO

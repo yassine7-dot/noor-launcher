@@ -26,11 +26,12 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.apply(this)
         setContentView(R.layout.activity_settings)
         prefs = Prefs(this)
         list = findViewById(R.id.list)
         findViewById<TextView>(R.id.appInfo).text =
-            "نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this) + "  •  Powered by YASSINE BIYI"
+            L.t("نور لانشر ", "Noor Launcher ", "Noor Launcher ") + ma.noor.launcher.update.Updater.currentVersion(this) + "  •  Powered by YASSINE BIYI"
         build()
         list.getChildAt(0)?.requestFocus()
     }
@@ -43,56 +44,57 @@ class SettingsActivity : Activity() {
     private fun build() {
         val focusedIndex = (0 until list.childCount).firstOrNull { list.getChildAt(it).hasFocus() } ?: 0
         list.removeAllViews()
-        row("المدينة", prefs.cityName) { pickCity() }
-        row("تحديد الموقع تلقائياً (عبر الإنترنت)", "") { autoLocate() }
-        row("طريقة حساب أوقات الصلاة", CalcMethod.from(prefs.method).label) { pickMethod() }
-        row("تصحيح أوقات الصلاة يدوياً (دقائق)", offsetsSummary()) { pickOffsetPrayer() }
-        row("تصحيح التاريخ الهجري", signed(prefs.hijriAdjust) + " يوم") { pickHijri() }
-        row("خلفية الطبيعة (تتجدد كل يوم)", if (prefs.wallpaperOn) "مفعّلة" else "متوقفة") {
+        row("اللغة / Langue / Language", L.NAMES[L.CODES.indexOf(L.lang).coerceAtLeast(0)]) { pickLanguage() }
+        row(L.t("المدينة", "Ville", "City"), L.city(prefs.cityName)) { pickCity() }
+        row(L.t("تحديد الموقع تلقائياً (عبر الإنترنت)", "Localisation automatique (Internet)", "Detect location automatically (Internet)"), "") { autoLocate() }
+        row(L.t("طريقة حساب أوقات الصلاة", "Méthode de calcul des prières", "Prayer time calculation method"), CalcMethod.from(prefs.method).label) { pickMethod() }
+        row(L.t("تصحيح أوقات الصلاة يدوياً (دقائق)", "Ajuster les heures de prière (minutes)", "Adjust prayer times (minutes)"), offsetsSummary()) { pickOffsetPrayer() }
+        row(L.t("تصحيح التاريخ الهجري", "Corriger la date hégirienne", "Adjust Hijri date"), signed(prefs.hijriAdjust) + L.t(" يوم", " jour", " day")) { pickHijri() }
+        row(L.t("خلفية الطبيعة (تتجدد كل يوم)", "Fond d'écran nature", "Nature wallpaper"), if (prefs.wallpaperOn) L.t("مفعّلة", "Activé", "On") else L.t("متوقفة", "Désactivé", "Off")) {
             prefs.wallpaperOn = !prefs.wallpaperOn; build()
         }
-        if (prefs.wallpaperOn) row("اختيار الخلفية", if (prefs.wallpaperFixed.isEmpty()) "تلقائي كل يوم" else "صورة مختارة") {
+        if (prefs.wallpaperOn) row(L.t("اختيار الخلفية", "Choisir le fond d'écran", "Choose wallpaper"), if (prefs.wallpaperFixed.isEmpty()) L.t("تلقائي كل يوم", "Automatique chaque jour", "Automatic every day") else L.t("صورة مختارة", "Image choisie", "Chosen picture")) {
             startActivity(Intent(this, WallpaperPickerActivity::class.java))
         }
-        row("تصحيح الساعة", AppClock.label(prefs.clockMode)) { pickClock() }
-        row("صيغة الساعة", if (prefs.use24h) "24 ساعة" else "12 ساعة") {
+        row(L.t("تصحيح الساعة", "Correction de l'heure", "Clock correction"), AppClock.label(prefs.clockMode)) { pickClock() }
+        row(L.t("صيغة الساعة", "Format de l'heure", "Clock format"), if (prefs.use24h) L.t("24 ساعة", "24 heures", "24-hour") else L.t("12 ساعة", "12 heures", "12-hour")) {
             prefs.use24h = !prefs.use24h; build()
         }
-        row("تنبيه وقت الأذان", if (prefs.adhanAlert) "مفعّل" else "متوقف") {
+        row(L.t("تنبيه وقت الأذان", "Alerte de l'adhan", "Adhan alert"), if (prefs.adhanAlert) L.t("مفعّل", "Activé", "On") else L.t("متوقف", "Désactivé", "Off")) {
             prefs.adhanAlert = !prefs.adhanAlert; AdhanScheduler.schedule(this); build()
         }
-        row("الواجهة الرئيسية للجهاز", if (AutoStart.isDefaultHome(this)) "مفعّلة ✓" else "غير مفعّلة — اضغط للتفعيل") {
-            if (AutoStart.isDefaultHome(this)) Toast.makeText(this, "نور لانشر هي الواجهة الرئيسية", Toast.LENGTH_SHORT).show()
+        row(L.t("الواجهة الرئيسية للجهاز", "Écran d'accueil de l'appareil", "Device home screen"), if (AutoStart.isDefaultHome(this)) L.t("مفعّلة ✓", "Activé ✓", "On ✓") else L.t("غير مفعّلة — اضغط للتفعيل", "Désactivé — appuyez pour activer", "Off — press to enable")) {
+            if (AutoStart.isDefaultHome(this)) Toast.makeText(this, L.t("نور لانشر هي الواجهة الرئيسية", "Noor Launcher est l'écran d'accueil", "Noor Launcher is the home screen"), Toast.LENGTH_SHORT).show()
             else AutoStart.requestDefaultHome(this)
         }
         if (!AutoStart.isDefaultHome(this)) {
-            row("تعويض واجهة Android بنور لانشر (زر Home)",
-                if (ma.noor.launcher.boot.HomeRedirectService.isEnabled(this)) "مفعّل ✓" else "اضغط للتفعيل") {
+            row(L.t("تعويض واجهة Android بنور لانشر (زر Home)", "Remplacer l'accueil Android (touche Home)", "Replace Android home (Home key)"),
+                if (ma.noor.launcher.boot.HomeRedirectService.isEnabled(this)) L.t("مفعّل ✓", "Activé ✓", "On ✓") else L.t("اضغط للتفعيل", "Appuyez pour activer", "Press to enable")) {
                 AutoStart.openAccessibility(this)
             }
         }
-        row("فتح الواجهة عند تشغيل التلفاز", if (prefs.autoStart) "مفعّل" else "متوقف") {
+        row(L.t("فتح الواجهة عند تشغيل التلفاز", "Ouvrir à l'allumage de la TV", "Open when the TV turns on"), if (prefs.autoStart) L.t("مفعّل", "Activé", "On") else L.t("متوقف", "Désactivé", "Off")) {
             prefs.autoStart = !prefs.autoStart
             AutoStart.startWatcher(this)
             if (prefs.autoStart && !AutoStart.canOpenFromBackground(this)) AutoStart.requestOverlay(this)
             build()
         }
         if (prefs.autoStart && !AutoStart.canOpenFromBackground(this)) {
-            row("إذن الظهور فوق التطبيقات (مطلوب)", "اضغط للسماح") { AutoStart.requestOverlay(this) }
+            row(L.t("إذن الظهور فوق التطبيقات (مطلوب)", "Autorisation « superposition » (requise)", "\"Display over other apps\" (required)"), L.t("اضغط للسماح", "Appuyez pour autoriser", "Press to allow")) { AutoStart.requestOverlay(this) }
         }
-        row("تطبيقات الشاشة الرئيسية", if (prefs.favorites.isEmpty()) "تلقائي" else "${prefs.favorites.size} تطبيق") {
+        row(L.t("تطبيقات الشاشة الرئيسية", "Applications de l'accueil", "Home screen apps"), if (prefs.favorites.isEmpty()) L.t("تلقائي", "Automatique", "Automatic") else "${prefs.favorites.size} تطبيق") {
             AppsActivity.pick(this)
         }
-        row("إعدادات الجهاز (Wi-Fi، الصوت، …)", "") {
+        row(L.t("إعدادات الجهاز (Wi-Fi، الصوت، …)", "Paramètres de l'appareil (Wi-Fi, son, …)", "Device settings (Wi-Fi, sound, …)"), "") {
             Ui.safeStart(this, Intent(Settings.ACTION_SETTINGS))
         }
-        row("البحث عن تحديث", "النسخة " + ma.noor.launcher.update.Updater.currentVersion(this)) {
+        row(L.t("البحث عن تحديث", "Rechercher une mise à jour", "Check for updates"), L.t("النسخة ", "Version ", "Version ") + ma.noor.launcher.update.Updater.currentVersion(this)) {
             ma.noor.launcher.update.Updater.check(this, manual = true)
         }
-        row("حول التطبيق", "تطوير ياسين بيي • " + ma.noor.launcher.update.Updater.currentVersion(this)) {
-            Ui.dialog(this).setTitle("نور لانشر " + ma.noor.launcher.update.Updater.currentVersion(this))
-                .setMessage("واجهة لأجهزة Android TV Box مع الساعة وأوقات الصلاة والإذاعات المغربية وإذاعات القرآن الكريم.\n\nأوقات الصلاة محسوبة فلكياً حسب موقعك، يمكنك تعديلها بالدقائق لتطابق تقويم وزارة الأوقاف.\n\nتصميم وتطوير: ياسين بيي\nPowered by YASSINE BIYI\n\n© 2026 YASSINE BIYI — جميع الحقوق محفوظة")
-                .setPositiveButton("حسناً", null).show()
+        row(L.t("حول التطبيق", "À propos", "About"), L.t("تطوير ياسين بيي • ", "Développé par Yassine Biyi • ", "Developed by Yassine Biyi • ") + ma.noor.launcher.update.Updater.currentVersion(this)) {
+            Ui.dialog(this).setTitle(L.t("نور لانشر ", "Noor Launcher ", "Noor Launcher ") + ma.noor.launcher.update.Updater.currentVersion(this))
+                .setMessage(L.t("واجهة لأجهزة Android TV Box مع الساعة وأوقات الصلاة والإذاعات المغربية وإذاعات القرآن الكريم.\n\nأوقات الصلاة محسوبة فلكياً حسب موقعك، يمكنك تعديلها بالدقائق لتطابق تقويم وزارة الأوقاف.\n\nتصميم وتطوير: ياسين بيي\nPowered by YASSINE BIYI\n\n© 2026 YASSINE BIYI — جميع الحقوق محفوظة", "Écran d'accueil pour Android TV Box : horloge, heures de prière, radios marocaines et radios du Saint Coran.\n\nLes heures de prière sont calculées selon votre position ; ajustez-les à la minute près selon le calendrier du ministère des Habous.\n\nConception et développement : Yassine Biyi\nPowered by YASSINE BIYI\n\n© 2026 YASSINE BIYI — Tous droits réservés", "Home screen for Android TV boxes: clock, prayer times, Moroccan radios and Holy Quran radios.\n\nPrayer times are calculated for your location; adjust them by the minute to match the Ministry of Habous calendar.\n\nDesign & development: Yassine Biyi\nPowered by YASSINE BIYI\n\n© 2026 YASSINE BIYI — All rights reserved"))
+                .setPositiveButton(L.t("حسناً", "OK", "OK"), null).show()
         }
         list.getChildAt(focusedIndex.coerceAtMost(list.childCount - 1))?.requestFocus()
     }
@@ -111,15 +113,15 @@ class SettingsActivity : Activity() {
     private fun offsetsSummary(): String {
         val parts = (0 until 6).filter { prefs.prayerOffset(it) != 0 }
             .map { "${Prayer.NAMES[it]} ${signed(prefs.prayerOffset(it))}" }
-        return if (parts.isEmpty()) "بدون تعديل" else parts.joinToString("، ")
+        return if (parts.isEmpty()) L.t("بدون تعديل", "Sans correction", "No adjustment") else parts.joinToString(L.t("، ", ", ", ", "))
     }
 
     private fun changed() { AdhanScheduler.schedule(this); build() }
 
     private fun pickCity() {
-        val names = Cities.ALL.map { it.name }.toTypedArray()
+        val names = Cities.ALL.map { L.city(it.name) }.toTypedArray()
         val cur = Cities.ALL.indexOfFirst { it.name == prefs.cityName }
-        Ui.dialog(this).setTitle("اختر المدينة").setSingleChoiceItems(names, cur) { d, i ->
+        Ui.dialog(this).setTitle(L.t("اختر المدينة", "Choisir la ville", "Choose city")).setSingleChoiceItems(names, cur) { d, i ->
             val c = Cities.ALL[i]
             prefs.cityName = c.name; prefs.latitude = c.lat; prefs.longitude = c.lng
             d.dismiss(); changed()
@@ -127,7 +129,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun autoLocate() {
-        Toast.makeText(this, "جارٍ تحديد الموقع…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, L.t("جارٍ تحديد الموقع…", "Localisation en cours…", "Detecting location…"), Toast.LENGTH_SHORT).show()
         thread {
             var result: Triple<String, Double, Double>? = null
             try {
@@ -142,10 +144,10 @@ class SettingsActivity : Activity() {
             } catch (e: Exception) { }
             main.post {
                 val r = result
-                if (r == null) Toast.makeText(this, "تعذر تحديد الموقع، اختر المدينة يدوياً", Toast.LENGTH_LONG).show()
+                if (r == null) Toast.makeText(this, L.t("تعذر تحديد الموقع، اختر المدينة يدوياً", "Localisation impossible, choisissez la ville", "Couldn't detect location, choose the city manually"), Toast.LENGTH_LONG).show()
                 else {
                     prefs.cityName = r.first.ifBlank { "موقعي" }; prefs.latitude = r.second; prefs.longitude = r.third
-                    Toast.makeText(this, "تم: ${prefs.cityName}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, L.t("تم: ", "OK : ", "Done: ") + L.city(prefs.cityName), Toast.LENGTH_SHORT).show()
                     changed()
                 }
             }
@@ -155,41 +157,49 @@ class SettingsActivity : Activity() {
     private fun pickMethod() {
         val ms = CalcMethod.values()
         val cur = ms.indexOf(CalcMethod.from(prefs.method))
-        Ui.dialog(this).setTitle("طريقة الحساب").setSingleChoiceItems(ms.map { it.label }.toTypedArray(), cur) { d, i ->
+        Ui.dialog(this).setTitle(L.t("طريقة الحساب", "Méthode de calcul", "Calculation method")).setSingleChoiceItems(ms.map { it.label }.toTypedArray(), cur) { d, i ->
             prefs.method = ms[i].name; d.dismiss(); changed()
         }.show()
     }
 
     private fun pickOffsetPrayer() {
-        val items = (0 until 6).map { "${Prayer.NAMES[it]}  (${signed(prefs.prayerOffset(it))} د)" }.toTypedArray()
-        Ui.dialog(this).setTitle("اختر الصلاة").setItems(items) { _, i -> pickOffset(i) }.show()
+        val items = (0 until 6).map { "${Prayer.NAMES[it]}  (${signed(prefs.prayerOffset(it))} " + L.t("د", "min", "min") + ")" }.toTypedArray()
+        Ui.dialog(this).setTitle(L.t("اختر الصلاة", "Choisir la prière", "Choose prayer")).setItems(items) { _, i -> pickOffset(i) }.show()
     }
 
     private fun pickOffset(p: Int) {
         val values = (-15..15).toList()
-        val labels = values.map { "${signed(it)} دقيقة" }.toTypedArray()
-        Ui.dialog(this).setTitle("تصحيح ${Prayer.NAMES[p]}")
+        val labels = values.map { "${signed(it)} " + L.t("دقيقة", "min", "min") }.toTypedArray()
+        Ui.dialog(this).setTitle(L.t("تصحيح ", "Ajuster ", "Adjust ") + Prayer.NAMES[p])
             .setSingleChoiceItems(labels, values.indexOf(prefs.prayerOffset(p))) { d, i ->
                 prefs.setPrayerOffset(p, values[i]); d.dismiss(); changed()
             }.show()
     }
 
+    private fun pickLanguage() {
+        Ui.dialog(this).setTitle("اللغة / Langue / Language")
+            .setSingleChoiceItems(L.NAMES, L.CODES.indexOf(L.lang).coerceAtLeast(0)) { d, i ->
+                d.dismiss()
+                L.change(this, L.CODES[i])
+            }.show()
+    }
+
     private fun pickClock() {
         val modes = AppClock.MODES
-        Ui.dialog(this).setTitle("تصحيح الساعة")
+        Ui.dialog(this).setTitle(L.t("تصحيح الساعة", "Correction de l'heure", "Clock correction"))
             .setSingleChoiceItems(modes.map { AppClock.label(it) }.toTypedArray(), modes.indexOf(prefs.clockMode).coerceAtLeast(0)) { d, i ->
                 prefs.clockMode = modes[i]
                 AppClock.apply(this)
                 d.dismiss(); changed()
                 val c = java.util.Calendar.getInstance()
-                Toast.makeText(this, "الساعة الآن: " + String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, L.t("الساعة الآن: ", "Il est : ", "Time now: ") + String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)), Toast.LENGTH_LONG).show()
             }.show()
     }
 
     private fun pickHijri() {
         val values = (-2..2).toList()
-        Ui.dialog(this).setTitle("تصحيح التاريخ الهجري")
-            .setSingleChoiceItems(values.map { "${signed(it)} يوم" }.toTypedArray(), values.indexOf(prefs.hijriAdjust)) { d, i ->
+        Ui.dialog(this).setTitle(L.t("تصحيح التاريخ الهجري", "Corriger la date hégirienne", "Adjust Hijri date"))
+            .setSingleChoiceItems(values.map { "${signed(it)} " + L.t("يوم", "jour", "day") }.toTypedArray(), values.indexOf(prefs.hijriAdjust)) { d, i ->
                 prefs.hijriAdjust = values[i]; d.dismiss(); build()
             }.show()
     }

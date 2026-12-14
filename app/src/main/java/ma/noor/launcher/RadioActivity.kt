@@ -23,7 +23,7 @@ import ma.noor.launcher.radio.StationRepo
 import java.util.concurrent.Executors
 
 class RadioActivity : Activity() {
-    private val tabNames = listOf("القرآن الكريم", "الإذاعات المغربية", "كل إذاعات المغرب", "قرآن من العالم", "إذاعاتي")
+    private val tabNames = listOf(L.t("القرآن الكريم", "Saint Coran", "Holy Quran"), L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("كل إذاعات المغرب", "Toutes les radios du Maroc", "All Moroccan radios"), L.t("قرآن من العالم", "Coran du monde", "Quran worldwide"), L.t("إذاعاتي", "Mes radios", "My radios"))
     private val tabViews = ArrayList<TextView>()
     private var currentTab = -1
     private var loadToken = 0
@@ -39,6 +39,7 @@ class RadioActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.apply(this)
         setContentView(R.layout.activity_radio)
         prefs = Prefs(this)
         status = findViewById(R.id.status)
@@ -120,12 +121,12 @@ class RadioActivity : Activity() {
     private fun loadOnline(cached: () -> List<Station>?, fetch: () -> List<Station>) {
         cached()?.let { show(it); return }
         adapter.items = emptyList()
-        status.text = "جارٍ جلب قائمة الإذاعات من الإنترنت…"
+        status.text = L.t("جارٍ جلب قائمة الإذاعات من الإنترنت…", "Chargement de la liste des radios…", "Loading the radio list…")
         status.visibility = View.VISIBLE
         val tk = loadToken
         io.execute {
             val l = fetch()
-            main.post { if (tk == loadToken) show(l, "تعذر جلب القائمة. تحقق من اتصال الإنترنت.") }
+            main.post { if (tk == loadToken) show(l, L.t("تعذر جلب القائمة. تحقق من اتصال الإنترنت.", "Impossible de charger la liste. Vérifiez Internet.", "Couldn't load the list. Check your Internet connection.")) }
         }
     }
 
@@ -136,7 +137,7 @@ class RadioActivity : Activity() {
 
     private fun onStationMenu(s: Station) {
         if (s.kind != Kind.CUSTOM) return
-        Ui.dialog(this).setTitle(s.name).setItems(arrayOf("حذف الإذاعة")) { _, _ ->
+        Ui.dialog(this).setTitle(s.name).setItems(arrayOf(L.t("حذف الإذاعة", "Supprimer la radio", "Delete radio"))) { _, _ ->
             StationRepo.removeCustom(prefs, s.id)
             show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
         }.show()
@@ -148,33 +149,33 @@ class RadioActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * dp).toInt(), (8 * dp).toInt(), (24 * dp).toInt(), 0)
         }
-        val name = EditText(this).apply { hint = "اسم الإذاعة"; setSingleLine() }
+        val name = EditText(this).apply { hint = L.t("اسم الإذاعة", "Nom de la radio", "Radio name"); setSingleLine() }
         val url = EditText(this).apply {
-            hint = "رابط البث (http://...)"
+            hint = L.t("رابط البث (http://...)", "Lien du flux (http://...)", "Stream link (http://...)")
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
         box.addView(name); box.addView(url)
-        Ui.dialog(this).setTitle("إضافة إذاعة").setView(box)
-            .setPositiveButton("حفظ") { _, _ ->
+        Ui.dialog(this).setTitle(L.t("إضافة إذاعة", "Ajouter une radio", "Add radio")).setView(box)
+            .setPositiveButton(L.t("حفظ", "Enregistrer", "Save")) { _, _ ->
                 val n = name.text.toString().trim()
                 val u = url.text.toString().trim()
                 if (n.isEmpty() || !(u.startsWith("http://") || u.startsWith("https://"))) {
-                    Toast.makeText(this, "أدخل اسماً ورابطاً صحيحاً", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, L.t("أدخل اسماً ورابطاً صحيحاً", "Saisissez un nom et un lien valides", "Enter a valid name and link"), Toast.LENGTH_SHORT).show()
                 } else {
                     StationRepo.addCustom(prefs, n, u)
                     show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
                 }
             }
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(L.t("إلغاء", "Annuler", "Cancel"), null)
             .show()
     }
 
     private fun updateNowPlaying() {
         val st = RadioState.station
         npText.text = when (RadioState.status) {
-            RadioState.Status.IDLE -> "لا يوجد تشغيل حالياً — اختر إذاعة"
-            RadioState.Status.LOADING -> "جارٍ التحميل: ${st?.name ?: ""}  ${RadioState.message}"
+            RadioState.Status.IDLE -> L.t("لا يوجد تشغيل حالياً — اختر إذاعة", "Rien en lecture — choisissez une radio", "Nothing playing — choose a radio")
+            RadioState.Status.LOADING -> L.t("جارٍ التحميل: ", "Chargement : ", "Loading: ") + (st?.name ?: "") + "  " + RadioState.message
             RadioState.Status.PLAYING -> st?.name ?: ""
             RadioState.Status.ERROR -> RadioState.message
         }

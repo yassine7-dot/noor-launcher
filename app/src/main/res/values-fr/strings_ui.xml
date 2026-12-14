@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Accueil</string>
+    <string name="tab_apps">Applications</string>
+    <string name="tab_radios">Radios</string>
+    <string name="next_prayer">Prochaine prière</string>
+    <string name="your_apps">Vos applications</string>
+    <string name="add">Ajouter</string>
+    <string name="all">Tout</string>
+    <string name="listen_now">Écouter</string>
+    <string name="holy_quran">Saint Coran</string>
+    <string name="live_play">Lecture directe</string>
+    <string name="moroccan_radios">Radios marocaines</string>
+    <string name="more_15">Plus de 15 radios</string>
+    <string name="live">Direct</string>
+    <string name="stop">Arrêter</string>
+    <string name="adhan_now">C\'est l\'heure de la prière</string>
+    <string name="ok">OK</string>
+    <string name="settings">Paramètres</string>
+    <string name="all_apps">Toutes les applications</string>
+    <string name="apps_hint">Appui long sur OK ou touche Menu pour ajouter une application à l\'accueil</string>
+</resources>

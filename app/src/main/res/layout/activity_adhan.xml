@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#F00A0A0D"
-    android:layoutDirection="rtl">
+    android:layoutDirection="locale">
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -25,7 +25,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="حان الآن موعد أذان صلاة"
+            android:text="@string/adhan_now"
             android:textSize="16sp" />
 
         <TextView
@@ -51,7 +51,7 @@
             android:layout_marginTop="28dp"
             android:paddingStart="56dp"
             android:paddingEnd="56dp"
-            android:text="حسناً"
+            android:text="@string/ok"
             android:textSize="18sp" />
     </LinearLayout>
 </FrameLayout>

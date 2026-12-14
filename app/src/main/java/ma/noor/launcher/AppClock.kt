@@ -18,12 +18,12 @@ object AppClock {
     val MODES = arrayOf("auto", "none", "-1", "+1", "-2", "+2")
 
     fun label(mode: String): String = when (mode) {
-        "auto" -> "تلقائي (توقيت المغرب GMT)"
-        "none" -> "ساعة الجهاز بدون تصحيح"
-        "-1" -> "ناقص ساعة (-1)"
-        "+1" -> "زائد ساعة (+1)"
-        "-2" -> "ناقص ساعتين (-2)"
-        "+2" -> "زائد ساعتين (+2)"
+        "auto" -> L.t("تلقائي (توقيت المغرب GMT)", "Automatique (heure du Maroc GMT)", "Automatic (Morocco time GMT)")
+        "none" -> L.t("ساعة الجهاز بدون تصحيح", "Heure de l'appareil sans correction", "Device time, no correction")
+        "-1" -> L.t("ناقص ساعة (-1)", "Moins une heure (-1)", "Minus one hour (-1)")
+        "+1" -> L.t("زائد ساعة (+1)", "Plus une heure (+1)", "Plus one hour (+1)")
+        "-2" -> L.t("ناقص ساعتين (-2)", "Moins deux heures (-2)", "Minus two hours (-2)")
+        "+2" -> L.t("زائد ساعتين (+2)", "Plus deux heures (+2)", "Plus two hours (+2)")
         else -> mode
     }
 
@@ -56,6 +56,7 @@ object AppClock {
 class NoorApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        L.init(this)
         AppClock.apply(this)
     }
 }

@@ -13,11 +13,11 @@ import java.util.Calendar
 import java.util.Locale
 
 object Ui {
-    val DAYS = arrayOf("الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+    val DAYS = arrayOf(L.t("الأحد", "Dimanche", "Sunday"), L.t("الإثنين", "Lundi", "Monday"), L.t("الثلاثاء", "Mardi", "Tuesday"), L.t("الأربعاء", "Mercredi", "Wednesday"), L.t("الخميس", "Jeudi", "Thursday"), L.t("الجمعة", "Vendredi", "Friday"), L.t("السبت", "Samedi", "Saturday"))
     // أسماء الشهور كما تُستعمل في المغرب
     val MONTHS = arrayOf(
-        "يناير", "فبراير", "مارس", "أبريل", "ماي", "يونيو",
-        "يوليوز", "غشت", "شتنبر", "أكتوبر", "نونبر", "دجنبر"
+        L.t("يناير", "janvier", "January"), L.t("فبراير", "février", "February"), L.t("مارس", "mars", "March"), L.t("أبريل", "avril", "April"), L.t("ماي", "mai", "May"), L.t("يونيو", "juin", "June"),
+        L.t("يوليوز", "juillet", "July"), L.t("غشت", "août", "August"), L.t("شتنبر", "septembre", "September"), L.t("أكتوبر", "octobre", "October"), L.t("نونبر", "novembre", "November"), L.t("دجنبر", "décembre", "December")
     )
 
     /** تكبير سلس للعنصر عند التركيز عليه بالريموت */
@@ -49,7 +49,7 @@ object Ui {
         try {
             a.startActivity(e.intent)
         } catch (ex: Exception) {
-            Toast.makeText(a, "تعذر فتح التطبيق", Toast.LENGTH_SHORT).show()
+            Toast.makeText(a, L.t("تعذر فتح التطبيق", "Impossible d'ouvrir l'application", "Couldn't open the app"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -59,29 +59,29 @@ object Ui {
         val favs = prefs.favorites.toMutableList()
         val isFav = favs.contains(e.pkg)
         val items = mutableListOf(
-            if (isFav) "إزالة من الشاشة الرئيسية" else "إضافة إلى الشاشة الرئيسية"
+            if (isFav) L.t("إزالة من الشاشة الرئيسية", "Retirer de l'accueil", "Remove from home screen") else L.t("إضافة إلى الشاشة الرئيسية", "Ajouter à l'accueil", "Add to home screen")
         )
-        if (isFav) { items += "تحريك لليمين"; items += "تحريك لليسار" }
-        items += "معلومات التطبيق"
-        items += "إلغاء التثبيت"
+        if (isFav) { items += L.t("تحريك لليمين", "Déplacer à droite", "Move right"); items += L.t("تحريك لليسار", "Déplacer à gauche", "Move left") }
+        items += L.t("معلومات التطبيق", "Infos de l'application", "App info")
+        items += L.t("إلغاء التثبيت", "Désinstaller", "Uninstall")
         dialog(a).setTitle(e.label).setItems(items.toTypedArray()) { _, which ->
             when (items[which]) {
-                "إضافة إلى الشاشة الرئيسية" -> { favs += e.pkg; prefs.favorites = favs; onChanged() }
-                "إزالة من الشاشة الرئيسية" -> { favs -= e.pkg; prefs.favorites = favs; onChanged() }
-                "تحريك لليمين", "تحريك لليسار" -> {
+                L.t("إضافة إلى الشاشة الرئيسية", "Ajouter à l'accueil", "Add to home screen") -> { favs += e.pkg; prefs.favorites = favs; onChanged() }
+                L.t("إزالة من الشاشة الرئيسية", "Retirer de l'accueil", "Remove from home screen") -> { favs -= e.pkg; prefs.favorites = favs; onChanged() }
+                L.t("تحريك لليمين", "Déplacer à droite", "Move right"), L.t("تحريك لليسار", "Déplacer à gauche", "Move left") -> {
                     val i = favs.indexOf(e.pkg)
-                    val j = if (items[which] == "تحريك لليمين") i - 1 else i + 1
+                    val j = if (items[which] == L.t("تحريك لليمين", "Déplacer à droite", "Move right")) i - 1 else i + 1
                     if (j in favs.indices) { favs[i] = favs[j]; favs[j] = e.pkg; prefs.favorites = favs; onChanged() }
                 }
-                "معلومات التطبيق" -> safeStart(a, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${e.pkg}")))
-                "إلغاء التثبيت" -> safeStart(a, Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}")))
+                L.t("معلومات التطبيق", "Infos de l'application", "App info") -> safeStart(a, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${e.pkg}")))
+                L.t("إلغاء التثبيت", "Désinstaller", "Uninstall") -> safeStart(a, Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}")))
             }
         }.show()
     }
 
     fun safeStart(a: Activity, i: Intent) {
         try { a.startActivity(i) } catch (ex: Exception) {
-            Toast.makeText(a, "غير متاح على هذا الجهاز", Toast.LENGTH_SHORT).show()
+            Toast.makeText(a, L.t("غير متاح على هذا الجهاز", "Non disponible sur cet appareil", "Not available on this device"), Toast.LENGTH_SHORT).show()
         }
     }
 }
