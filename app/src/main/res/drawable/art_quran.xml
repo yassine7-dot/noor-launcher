@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- نجمة ثمانية -->
+    <path android:fillColor="#33F3D38B" android:strokeColor="#FFF3D38B" android:strokeWidth="1.2"
+        android:pathData="M24,3L27.5,8.6L34,7.2L32.6,13.7L38.2,17.2L32.6,20.7L34,27.2L27.5,25.8L24,31.4L20.5,25.8L14,27.2L15.4,20.7L9.8,17.2L15.4,13.7L14,7.2L20.5,8.6Z"/>
+    <path android:fillColor="#FFF3D38B" android:pathData="M24,13.2a4,4 0,1 1,-0.01 0z"/>
+    <!-- المصحف المفتوح -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6,30C11,28 17,28.4 23,32.5L23,45C17,41 11,40.6 6,42.5Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42,30C37,28 31,28.4 25,32.5L25,45C31,41 37,40.6 42,42.5Z"/>
+    <path android:strokeColor="#FF0B3D2C" android:strokeWidth="0.9" android:pathData="M9,33.5C12.5,32.6 16,33 20,35M9,37C12.5,36.1 16,36.5 20,38.5M39,33.5C35.5,32.6 32,33 28,35M39,37C35.5,36.1 32,36.5 28,38.5"/>
+</vector>

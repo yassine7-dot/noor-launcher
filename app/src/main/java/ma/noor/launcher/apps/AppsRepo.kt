@@ -36,14 +36,14 @@ object AppsRepo {
 
     /** القرآن الكريم والإذاعات كتطبيقات في الشريط */
     fun specials(ctx: Context): List<AppEntry> {
-        fun e(id: String, label: String, cls: Class<*>, icon: Int) = AppEntry(
+        fun e(id: String, label: String, cls: Class<*>, icon: Int, tile: Int) = AppEntry(
             id, label,
             Intent(ctx, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            androidx.core.content.ContextCompat.getDrawable(ctx, icon), null,
+            androidx.core.content.ContextCompat.getDrawable(ctx, icon), androidx.core.content.ContextCompat.getDrawable(ctx, tile),
         )
         return listOf(
-            e(QURAN, ma.noor.launcher.L.t("القرآن الكريم", "Saint Coran", "Holy Quran"), ma.noor.launcher.QuranActivity::class.java, ma.noor.launcher.R.drawable.ic_book),
-            e(RADIO, ma.noor.launcher.L.t("الإذاعات", "Radios", "Radios"), ma.noor.launcher.RadioActivity::class.java, ma.noor.launcher.R.drawable.ic_radio),
+            e(QURAN, ma.noor.launcher.L.t("القرآن الكريم", "Saint Coran", "Holy Quran"), ma.noor.launcher.QuranActivity::class.java, ma.noor.launcher.R.drawable.ic_book, ma.noor.launcher.R.drawable.tile_quran),
+            e(RADIO, ma.noor.launcher.L.t("الإذاعات", "Radios", "Radios"), ma.noor.launcher.RadioActivity::class.java, ma.noor.launcher.R.drawable.ic_radio, ma.noor.launcher.R.drawable.tile_radio),
         )
     }
 

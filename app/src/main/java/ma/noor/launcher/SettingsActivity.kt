@@ -128,8 +128,6 @@ class SettingsActivity : Activity() {
                 row(L.t("الطقس والمدينة", "Météo et ville", "Weather & city"), L.city(prefs.cityName)) { pickCity() }
                 section(L.t("شاهد الآن", "À regarder", "Watch now"))
                 toggle(L.t("إظهار \"شاهد الآن\"", "Afficher « À regarder »", "Show \"Watch now\""), prefs.showWatch) { prefs.showWatch = !prefs.showWatch; build() }
-                row(L.t("مصدر البوسترات (مفتاح TMDB)", "Source des affiches (clé TMDB)", "Poster source (TMDB key)"),
-                    if (prefs.tmdbKey.isBlank()) L.t("Netfly فقط", "Netfly seulement", "Netfly only") else L.t("Netfly ثم TMDB ✓", "Netfly puis TMDB ✓", "Netfly then TMDB ✓")) { askTmdb() }
                 section(L.t("شريط التطبيقات", "Barre d'applications", "Apps bar"))
                 row(L.t("تطبيقات الشاشة الرئيسية", "Applications de l'accueil", "Home screen apps"), "${prefs.favorites.size}") { AppsActivity.pick(this) }
             }

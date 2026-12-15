@@ -23,7 +23,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ma.noor.launcher.adhan.AdhanScheduler
-import ma.noor.launcher.apps.AppAdapter
+import ma.noor.launcher.apps.DockAdapter
 import ma.noor.launcher.apps.AppEntry
 import ma.noor.launcher.apps.AppsRepo
 import ma.noor.launcher.boot.AutoStart
@@ -50,7 +50,7 @@ class MainActivity : Activity() {
     private lateinit var quickRow: LinearLayout
     private lateinit var appsRow: RecyclerView
     private lateinit var moveHint: TextView
-    private lateinit var appsAdapter: AppAdapter
+    private lateinit var appsAdapter: DockAdapter
     private val watchAdapter = WatchAdapter()
 
     private var times = LongArray(6)
@@ -118,12 +118,11 @@ class MainActivity : Activity() {
         // شريط التطبيقات
         appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         appsRow.itemAnimator = null
-        appsAdapter = AppAdapter(false, { e -> if (appsAdapter.moving == null) { hideQuick(); Ui.launch(this, e) } else endMove() }, { appMenu(it) })
+        appsAdapter = DockAdapter({ e -> if (appsAdapter.moving == null) { hideQuick(); Ui.launch(this, e) } else endMove() }, { appMenu(it) }, { AppsActivity.pick(this) })
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
-        val actions = ma.noor.launcher.apps.ActionAdapter(listOf(
-            Triple(R.drawable.ic_add, getString(R.string.add)) { AppsActivity.pick(this) },
-        ))
-        appsRow.adapter = androidx.recyclerview.widget.ConcatAdapter(appsAdapter, actions)
+        appsRow.adapter = appsAdapter
+        (findViewById<View>(R.id.dock) as ViewGroup).clipChildren = false
+        (findViewById<View>(R.id.root) as ViewGroup).clipChildren = false
         showApps(AppsRepo.cache)
 
         // شاهد الآن
@@ -180,6 +179,7 @@ class MainActivity : Activity() {
         handler.post(weatherTick)
         timesKey = ""
         prayerPill.visibility = if (prefs.showPrayer) View.VISIBLE else View.GONE
+        applyTheme()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         AppsRepo.loadAsync(this) { showApps(it); loadPosters() }
@@ -235,6 +235,27 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (appsAdapter.moving != null) { endMove(); return }
         if (quickPanel.visibility == View.VISIBLE) { hideQuick(); findViewById<View>(R.id.dkSettings).requestFocus() }
+    }
+
+    /** لون الواجهة (فاتح/داكن) على الشريط السفلي واللوح */
+    private fun applyTheme() {
+        val dark = prefs.themeDark
+        findViewById<View>(R.id.dock).background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (dark) intArrayOf(0xF20F1A24.toInt(), 0xF20A1118.toInt()) else intArrayOf(0xEBEEF1F5.toInt(), 0xE6E2E7ED.toInt()))
+        val iconTint = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_selected), intArrayOf()),
+            intArrayOf(if (dark) 0xFF0B1420.toInt() else 0xFFFFFFFF.toInt(), if (dark) 0xFF5FE3A6.toInt() else 0xFF1E7BD8.toInt(), if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt()))
+        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { id ->
+            val iv = findViewById<ImageView>(id)
+            iv.imageTintList = iconTint
+            val sl = android.graphics.drawable.StateListDrawable()
+            sl.addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF1E7BD8.toInt()) })
+            sl.addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dark) 0x26FFFFFF else 0x1A1E7BD8) })
+            sl.addState(intArrayOf(), android.graphics.drawable.ColorDrawable(0))
+            iv.background = sl
+        }
+        findViewById<View>(R.id.dockDivider).setBackgroundColor(if (dark) 0x2AFFFFFF else 0x331B2330)
+        if (appsAdapter.dark != dark) { appsAdapter.dark = dark; appsAdapter.notifyDataSetChanged() }
     }
 
     // ---------------- التطبيقات ----------------
