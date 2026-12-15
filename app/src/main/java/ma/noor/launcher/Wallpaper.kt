@@ -40,13 +40,15 @@ object Wallpaper {
             shownBase = p.wallpaperBase
             decodeInto(a, f, image, scrim)
         }
-        val fixed = p.wallpaperFixed
+        // الخلفيات المدمجة: صورة ثابتة أو تبديل تلقائي يومي، وكلاهما بدون إنترنت
+        val fixed = if (p.wallpaperFixed == BUILTIN_AUTO) builtinToday() else p.wallpaperFixed
         val need = if (fixed.isNotEmpty()) p.wallpaperBase != fixed || !f.exists()
         else !f.exists() || System.currentTimeMillis() - p.wallpaperTime > DAY
         if (!need || busy) return
         busy = true
         thread {
-            val base = if (fixed.isNotEmpty()) fixed else todayBase()
+            // وضع «تلقائي» بدون إنترنت ولا صورة محفوظة: نعرض خلفية مدمجة
+            val base = if (fixed.isNotEmpty()) fixed else todayBase() ?: if (!f.exists()) builtinToday() else null
             val ok = base != null && (base == p.wallpaperBase && f.exists() || download(a, base))
             main.post {
                 busy = false
@@ -68,13 +70,40 @@ object Wallpaper {
 
     private fun download(a: Activity, base: String): Boolean {
         val tmp = File(a.filesDir, "wallpaper.tmp")
-        val ok = if (base.startsWith(COMMONS)) {
+        val ok = if (base.startsWith(BUILTIN)) {
+            try {
+                a.assets.open(builtinAsset(base)).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                true
+            } catch (_: Exception) { false }
+        } else if (base.startsWith(COMMONS)) {
             val title = base.removePrefix(COMMONS)
             listOf(3840, 2560, 1920).any { w -> commonsUrl(title, w)?.let { fetch(it, tmp) } == true }
         } else {
             fetch("https://www.bing.com${base}_UHD.jpg", tmp) || fetch("https://www.bing.com${base}_1920x1080.jpg", tmp)
         }
         return ok && tmp.renameTo(file(a))
+    }
+
+    /** خلفيات مدمجة في التطبيق (assets/wallpapers/1..5.jpg) تعمل بدون إنترنت. */
+    const val BUILTIN = "builtin:"
+    const val BUILTIN_AUTO = "builtin:auto"
+    const val BUILTIN_COUNT = 5
+
+    fun builtinAsset(key: String) = "wallpapers/${key.removePrefix(BUILTIN)}.jpg"
+
+    /** خلفية مدمجة مختلفة كل يوم. */
+    fun builtinToday(): String {
+        val cal = java.util.Calendar.getInstance()
+        val day = cal.get(java.util.Calendar.YEAR) * 366 + cal.get(java.util.Calendar.DAY_OF_YEAR)
+        return BUILTIN + (day % BUILTIN_COUNT + 1)
+    }
+
+    fun builtinTitle(n: Int): String = when (n) {
+        1 -> L.t("صحراء ليلية", "Désert la nuit", "Desert night")
+        2 -> L.t("جبال عند الغروب", "Montagnes au coucher du soleil", "Mountain sunset")
+        3 -> L.t("بحر عند الفجر", "Mer à l'aube", "Sea at dawn")
+        4 -> L.t("زخرفة مغربية", "Motif marocain", "Moroccan pattern")
+        else -> L.t("شفق فوق البحيرة", "Aurore sur le lac", "Aurora over the lake")
     }
 
     const val COMMONS = "commons:"

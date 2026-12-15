@@ -29,14 +29,20 @@ import kotlin.concurrent.thread
 
 /**
  * معرض الخلفيات: أقسام (ثلج، بحار، جبال، غابات، صحراء…) من صور Wikimedia Commons المختارة (Featured)،
- * وصور اليوم من Bing، وخيار «تلقائي».
+ * وصور اليوم من Bing، وخيار «تلقائي»، وخلفيات مدمجة تعمل بدون إنترنت.
  */
 class WallpaperPickerActivity : Activity() {
+    private companion object {
+        const val BUILTIN_Q = "@builtin"
+        const val ASSET = "asset:"
+    }
+
     private class Item(val key: String, val thumb: String, val title: String)
     private class Theme(val label: String, val query: String?)
 
     private val themes by lazy {
         listOf(
+            Theme(L.t("خلفيات مدمجة", "Fonds intégrés", "Built-in"), BUILTIN_Q),
             Theme(L.t("ثلج", "Neige", "Snow"), "snow winter landscape"),
             Theme(L.t("بحار وشواطئ", "Mer et plages", "Sea & beaches"), "sea coast beach"),
             Theme(L.t("جبال", "Montagnes", "Mountains"), "mountain landscape"),
@@ -135,14 +141,31 @@ class WallpaperPickerActivity : Activity() {
         items.clear(); adapter.notifyDataSetChanged()
         status.text = L.t("جارٍ تحميل الصور…", "Chargement des images…", "Loading pictures…")
         thread {
-            val found = if (th.query == null) bing() else commons(th.query)
+            val found = when (th.query) {
+                null -> bing()
+                BUILTIN_Q -> builtins()
+                else -> commons(th.query!!)
+            }
             main.post {
                 if (isFinishing || id != loadId) return@post
                 items.clear(); items.addAll(found); adapter.notifyDataSetChanged()
                 status.text = if (found.isEmpty()) L.t("تعذّر تحميل الصور، تحقق من الإنترنت", "Impossible de charger les images, vérifiez Internet", "Couldn't load pictures, check the Internet")
+                else if (th.query == BUILTIN_Q) L.t("تعمل بدون إنترنت • اختر صورة، أو «تبديل تلقائي» لتتغير كل يوم", "Sans Internet • choisissez une image, ou « Changement automatique » pour en changer chaque jour", "Works offline • pick one, or \"Auto change\" for a new one every day")
                 else "${found.size} " + L.t("صورة • اختر صورة بالريموت ثم اضغط OK", "images • choisissez avec la télécommande puis OK", "pictures • pick one with the remote and press OK")
             }
         }
+    }
+
+    /** الخلفيات المدمجة في التطبيق + خيار التبديل التلقائي اليومي بينها. */
+    private fun builtins(): List<Item> {
+        val out = ArrayList<Item>()
+        out += Item(Wallpaper.BUILTIN_AUTO, ASSET + Wallpaper.builtinAsset(Wallpaper.builtinToday()),
+            L.t("تبديل تلقائي كل يوم", "Changement automatique chaque jour", "Auto change every day"))
+        for (n in 1..Wallpaper.BUILTIN_COUNT) {
+            val key = Wallpaper.BUILTIN + n
+            out += Item(key, ASSET + Wallpaper.builtinAsset(key), Wallpaper.builtinTitle(n))
+        }
+        return out
     }
 
     /** صور Featured من Wikimedia Commons، أفقية وبدقة عالية فقط. */
@@ -207,7 +230,11 @@ class WallpaperPickerActivity : Activity() {
     private fun choose(it: Item) {
         prefs.wallpaperOn = true
         prefs.wallpaperFixed = it.key
-        Toast.makeText(this, L.t("تم اختيار الخلفية، ستظهر بعد ثوانٍ", "Fond choisi, il apparaîtra dans quelques secondes", "Wallpaper chosen, it will appear in a few seconds"), Toast.LENGTH_SHORT).show()
+        prefs.wallpaperTime = 0L
+        val msg = if (it.key == Wallpaper.BUILTIN_AUTO)
+            L.t("تم: خلفية مدمجة جديدة كل يوم، بدون إنترنت", "OK : un fond intégré différent chaque jour, sans Internet", "Done: a different built-in wallpaper every day, offline")
+        else L.t("تم اختيار الخلفية، ستظهر بعد ثوانٍ", "Fond choisi, il apparaîtra dans quelques secondes", "Wallpaper chosen, it will appear in a few seconds")
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         finish()
     }
 
@@ -216,7 +243,12 @@ class WallpaperPickerActivity : Activity() {
         cache.get(url)?.let { into.setImageBitmap(it); return }
         into.setImageDrawable(null)
         pool.execute {
-            val bmp = try {
+            val bmp = if (url.startsWith(ASSET)) { try {
+                // صورة مصغّرة من الخلفيات المدمجة (1920 ← 480 بكسل)
+                assets.open(url.removePrefix(ASSET)).use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = Bitmap.Config.RGB_565 })
+                }
+            } catch (_: Exception) { null } } else try {
                 val c = URL(url).openConnection() as HttpURLConnection
                 c.connectTimeout = 10000; c.readTimeout = 15000
                 c.setRequestProperty("User-Agent", Wallpaper.UA)
