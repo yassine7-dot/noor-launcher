@@ -29,12 +29,16 @@ class DockAdapter(
     var onKey: ((AppEntry, Int, KeyEvent) -> Boolean)? = null
     var moving: String? = null
     var dark = true
+    /** إظهار زر الإضافة في آخر الشريط */
+    var showAdd = true
+    /** مسافة عمودية بين المربعات (في شبكة التطبيقات) */
+    var vGap = 0
 
     private val colors = HashMap<String, Int>()
 
     init { setHasStableIds(true) }
 
-    override fun getItemCount() = items.size + 1
+    override fun getItemCount() = items.size + if (showAdd) 1 else 0
     override fun getItemId(position: Int) = if (position < items.size) items[position].pkg.hashCode().toLong() else -7L
 
     class VH(v: View, val banner: ImageView, val box: LinearLayout, val icon: ImageView, val label: TextView, val cap: TextView) : RecyclerView.ViewHolder(v)
@@ -45,7 +49,7 @@ class DockAdapter(
         fun dp(v: Int) = (v * d).toInt()
         val root = FrameLayout(c).apply {
             isFocusable = true; isClickable = true
-            layoutParams = RecyclerView.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(1), 0, dp(1), 0) }
+            layoutParams = RecyclerView.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(1), dp(vGap), dp(1), dp(vGap)) }
         }
         val banner = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(banner, FrameLayout.LayoutParams(-1, -1))

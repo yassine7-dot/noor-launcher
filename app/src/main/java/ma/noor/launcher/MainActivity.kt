@@ -106,9 +106,9 @@ class MainActivity : Activity() {
         val dkMenu = findViewById<View>(R.id.dkMenu)
         dkHome.isSelected = true
         dkHome.setOnClickListener { hideQuick(); appsRow.getChildAt(0)?.requestFocus() }
-        dkSettings.setOnClickListener { if (quickPanel.visibility == View.VISIBLE) hideQuick() else showQuick() }
-        dkApps.setOnClickListener { hideQuick(); startActivity(Intent(this, AppsActivity::class.java)) }
-        dkMenu.setOnClickListener { hideQuick(); openMenu() }
+        dkSettings.setOnClickListener { togglePanel(Panel.QUICK) }
+        dkApps.setOnClickListener { togglePanel(Panel.APPS) }
+        dkMenu.setOnClickListener { togglePanel(Panel.MENU) }
         listOf(dkHome, dkSettings, dkApps, dkMenu).forEach { Ui.zoom(it, 1.12f) }
         dkHome.contentDescription = L.t("الرئيسية", "Accueil", "Home")
         dkSettings.contentDescription = L.t("الإعدادات", "Paramètres", "Settings")
@@ -234,7 +234,10 @@ class MainActivity : Activity() {
     @Deprecated("Launcher: زر الرجوع لا يغلق الشاشة الرئيسية")
     override fun onBackPressed() {
         if (appsAdapter.moving != null) { endMove(); return }
-        if (quickPanel.visibility == View.VISIBLE) { hideQuick(); findViewById<View>(R.id.dkSettings).requestFocus() }
+        if (quickPanel.visibility == View.VISIBLE) {
+            val id = when (panel) { Panel.APPS -> R.id.dkApps; Panel.QUICK -> R.id.dkSettings; else -> R.id.dkMenu }
+            hideQuick(); findViewById<View>(id).requestFocus()
+        }
     }
 
     /** لون الواجهة (فاتح/داكن) على الشريط السفلي واللوح */
@@ -364,56 +367,107 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    // ---------------- الإعدادات السريعة ----------------
-    private fun showQuick() {
-        buildQuick()
+    // ---------------- الألواح (الإعدادات السريعة، القائمة، المؤقت، التطبيقات) ----------------
+    private enum class Panel { QUICK, MENU, SLEEP, APPS }
+    private var panel: Panel? = null
+    private var gridAdapter: DockAdapter? = null
+
+    private fun showQuick() = showPanel(Panel.QUICK)
+
+    private fun showPanel(p: Panel) {
+        panel = p
+        buildPanel()
         quickPanel.visibility = View.VISIBLE
         watchBox.visibility = View.GONE
-        findViewById<View>(R.id.dkSettings).isSelected = true
-        findViewById<View>(R.id.dkHome).isSelected = false
-        quickRow.post { quickRow.getChildAt(0)?.requestFocus() }
+        val sel = when (p) { Panel.QUICK -> R.id.dkSettings; Panel.APPS -> R.id.dkApps; else -> R.id.dkMenu }
+        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { findViewById<View>(it).isSelected = it == sel }
+        if (p == Panel.APPS) findViewById<RecyclerView>(R.id.panelGrid).post { findViewById<RecyclerView>(R.id.panelGrid).getChildAt(0)?.requestFocus() }
+        else quickRow.post { quickRow.getChildAt(0)?.requestFocus() }
     }
+
+    private fun togglePanel(p: Panel) { if (quickPanel.visibility == View.VISIBLE && panel == p) hideQuick() else showPanel(p) }
 
     private fun hideQuick() {
         if (quickPanel.visibility != View.VISIBLE) return
         quickPanel.visibility = View.GONE
-        findViewById<View>(R.id.dkSettings).isSelected = false
-        findViewById<View>(R.id.dkHome).isSelected = true
+        panel = null
+        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { findViewById<View>(it).isSelected = it == R.id.dkHome }
         updateWatchVisibility()
     }
 
-    private fun wifiOn(): Boolean = try {
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        if (Build.VERSION.SDK_INT >= 23) {
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
-        } else {
-            cm.activeNetworkInfo?.type == android.net.ConnectivityManager.TYPE_WIFI
-        }
-    } catch (_: Exception) { false }
+    private fun buildQuick() = buildPanel()
 
-    private fun btOn(): Boolean = try {
-        android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
-    } catch (_: Throwable) { false }
-
-    private fun buildQuick() {
+    private fun buildPanel() {
+        val p = panel ?: return
         val dark = prefs.themeDark
         quickPanel.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             if (dark) intArrayOf(0xE6101722.toInt(), 0xE00A0F18.toInt()) else intArrayOf(0xD9EEF1F5.toInt(), 0xCCE2E7ED.toInt()))
         val ink = if (dark) 0xFFFFFFFF.toInt() else 0xFF1B2330.toInt()
-        findViewById<TextView>(R.id.quickTitle).setTextColor(ink)
+        val title = findViewById<TextView>(R.id.quickTitle)
+        title.setTextColor(ink)
+        val grid = findViewById<RecyclerView>(R.id.panelGrid)
+        val lp = quickPanel.layoutParams
+        lp.height = dp(if (p == Panel.APPS) 330 else 150)
+        quickPanel.layoutParams = lp
+        if (p == Panel.APPS) {
+            title.text = L.t("التطبيقات", "Applications", "Apps")
+            quickRow.visibility = View.GONE
+            grid.visibility = View.VISIBLE
+            if (gridAdapter == null) {
+                val ga = DockAdapter({ e -> hideQuick(); Ui.launch(this, e) }, { e -> Ui.appMenu(this, e) { showApps(AppsRepo.cache) } }, {})
+                ga.showAdd = false; ga.vGap = 5
+                gridAdapter = ga
+                val cols = ((resources.displayMetrics.widthPixels - dp(52)) / dp(72)).coerceAtLeast(6)
+                grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, cols)
+                grid.itemAnimator = null
+                grid.adapter = ga
+            }
+            gridAdapter?.let { it.dark = dark; it.items = AppsRepo.cache }
+            return
+        }
+        quickRow.visibility = View.VISIBLE
+        grid.visibility = View.GONE
+        val st = { a: String -> Ui.safeStart(this, Intent(a)) }
+        val items: List<Pair<Triple<Int, String, Boolean>, () -> Unit>> = when (p) {
+            Panel.QUICK -> {
+                title.text = L.t("الإعدادات السريعة", "Paramètres rapides", "Quick settings")
+                listOf(
+                    Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { st(Settings.ACTION_WIFI_SETTINGS) },
+                    Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { st(Settings.ACTION_BLUETOOTH_SETTINGS) },
+                    Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { st(Settings.ACTION_APPLICATION_SETTINGS) },
+                    Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
+                    Triple(R.drawable.qs_tv, L.t("إعدادات الجهاز", "Paramètres TV", "Device settings"), false) to { st(Settings.ACTION_SETTINGS) },
+                    Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { showPanel(Panel.SLEEP) },
+                    Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { startActivity(Intent(this, SettingsActivity::class.java)) },
+                )
+            }
+            Panel.MENU -> {
+                title.text = L.t("القائمة", "Menu", "Menu")
+                listOf(
+                    Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { showPanel(Panel.SLEEP) },
+                    Triple(R.drawable.qs_ambient, L.t("الشاشة الهادئة", "Écran ambiant", "Ambient screen"), false) to { hideQuick(); startActivity(Intent(this, AmbientActivity::class.java)) },
+                    Triple(R.drawable.qs_wallpaper, L.t("اختيار الخلفية", "Fond d'écran", "Wallpaper"), false) to { hideQuick(); startActivity(Intent(this, WallpaperPickerActivity::class.java)) },
+                )
+            }
+            else -> {
+                val r = ma.noor.launcher.sleep.SleepTimer.remaining(this)
+                title.text = L.t("مؤقت النوم", "Mise en veille", "Sleep timer") + if (r > 0) " • " + L.t("باقي ", "reste ", "left ") + fmtLeft(r) else ""
+                ma.noor.launcher.sleep.SleepTimer.CHOICES.map { m ->
+                    Triple(R.drawable.qs_sleep, "$m " + L.t("دقيقة", "min", "min"), false) to {
+                        ma.noor.launcher.sleep.SleepTimer.start(this, m); hideQuick()
+                    }
+                } + listOf(Triple(R.drawable.qs_cancel, L.t("إلغاء", "Annuler", "Cancel"), false) to {
+                    ma.noor.launcher.sleep.SleepTimer.cancel(this); hideQuick()
+                })
+            }
+        }
+        circles(items, dark, ink, p != Panel.QUICK)
+    }
+
+    private fun circles(items: List<Pair<Triple<Int, String, Boolean>, () -> Unit>>, dark: Boolean, ink: Int, compact: Boolean) {
         val focusedIdx = (0 until quickRow.childCount).firstOrNull { quickRow.getChildAt(it).hasFocus() }
         quickRow.removeAllViews()
-        val st = { a: String -> Ui.safeStart(this, Intent(a)) }
-        val items = listOf(
-            Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { st(Settings.ACTION_WIFI_SETTINGS) },
-            Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { st(Settings.ACTION_BLUETOOTH_SETTINGS) },
-            Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { st(Settings.ACTION_APPLICATION_SETTINGS) },
-            Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
-            Triple(R.drawable.qs_tv, L.t("إعدادات الجهاز", "Paramètres TV", "Device settings"), false) to { st(Settings.ACTION_SETTINGS) },
-            Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { pickSleep() },
-            Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { startActivity(Intent(this, SettingsActivity::class.java)) },
-        )
+        quickRow.gravity = if (compact) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER_VERTICAL
         for ((info, action) in items) {
             val (icon, label, on) = info
             val col = LinearLayout(this).apply {
@@ -429,7 +483,7 @@ class MainActivity : Activity() {
                         shape = GradientDrawable.OVAL
                         when {
                             on -> { setColor(0xFF1E7BD8.toInt()); setStroke(dp(if (f) 3 else 0), if (dark) 0xFFFFFFFF.toInt() else 0xFF1B2330.toInt()) }
-                            f -> { setColor(if (dark) 0xFFFFFFFF.toInt() else 0xFFFFFFFF.toInt()); setStroke(dp(3), if (dark) 0xFF5FE3A6.toInt() else 0xFF1B2330.toInt()) }
+                            f -> { setColor(0xFFFFFFFF.toInt()); setStroke(dp(3), if (dark) 0xFF5FE3A6.toInt() else 0xFF1E7BD8.toInt()) }
                             else -> { setColor(if (dark) 0x1FFFFFFF else 0xCCFFFFFF.toInt()); setStroke(dp(1), if (dark) 0x33FFFFFF else 0xFFC3CAD4.toInt()) }
                         }
                     }
@@ -439,7 +493,7 @@ class MainActivity : Activity() {
                 col.setOnFocusChangeListener { v, f ->
                     background = ringBg(f)
                     if (!on) imageTintList = android.content.res.ColorStateList.valueOf(
-                        if (f) 0xFF1B2330.toInt() else if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt())
+                        if (f) 0xFF1E7BD8.toInt() else if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt())
                     v.animate().scaleX(if (f) 1.1f else 1f).scaleY(if (f) 1.1f else 1f).setDuration(150).start()
                 }
             }
@@ -449,10 +503,26 @@ class MainActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(0, dp(8), 0, 0); maxLines = 1
             })
-            quickRow.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val lp = if (compact) LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT)
+                     else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            quickRow.addView(col, lp)
         }
-        focusedIdx?.let { i -> quickRow.post { quickRow.getChildAt(i)?.requestFocus() } }
+        focusedIdx?.let { i -> quickRow.post { quickRow.getChildAt(i.coerceAtMost(quickRow.childCount - 1))?.requestFocus() } }
     }
+
+    private fun wifiOn(): Boolean = try {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        if (Build.VERSION.SDK_INT >= 23) {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+        } else {
+            cm.activeNetworkInfo?.type == android.net.ConnectivityManager.TYPE_WIFI
+        }
+    } catch (_: Exception) { false }
+
+    private fun btOn(): Boolean = try {
+        android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+    } catch (_: Throwable) { false }
 
     // ---------------- شاهد الآن ----------------
     private fun loadPosters() {
@@ -511,6 +581,7 @@ class MainActivity : Activity() {
         override fun onBindViewHolder(h: VH, position: Int) {
             val p = posters[position]
             h.title.text = p.title
+            h.title.visibility = View.GONE // البوستر فقط بدون اسم
             Posters.into(this@MainActivity, p.image, h.img)
             h.itemView.setOnClickListener { openPoster(p) }
         }

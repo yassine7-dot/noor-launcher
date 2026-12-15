@@ -27,6 +27,12 @@ import kotlin.concurrent.thread
 
 /** القرآن الكريم: القرّاء ← لائحة السور مع بطاقة القارئ والتحكم. */
 class QuranActivity : Activity() {
+    private val dark by lazy { Prefs(this).themeDark }
+    private val cText by lazy { androidx.core.content.ContextCompat.getColor(this, R.color.text) }
+    private val cText2 by lazy { androidx.core.content.ContextCompat.getColor(this, R.color.text2) }
+    private val cAccent by lazy { androidx.core.content.ContextCompat.getColor(this, R.color.accent2) }
+    private val cGold by lazy { if (dark) 0xFFEBC77A.toInt() else 0xFFA8761F.toInt() }
+    private val cBox by lazy { if (dark) 0x66000000 else 0xE6FFFFFF.toInt() }
     private val main = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
     private var reciter: Quran.Reciter? = null
@@ -82,13 +88,13 @@ class QuranActivity : Activity() {
         }
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         t.addView(TextView(this).apply {
-            text = title; textSize = 26f; setTextColor(0xFFFFFFFF.toInt())
+            text = title; textSize = 26f; setTextColor(cText)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         })
-        t.addView(TextView(this).apply { text = sub; textSize = 13f; setTextColor(0xFF7EDDB4.toInt()) })
+        t.addView(TextView(this).apply { text = sub; textSize = 13f; setTextColor(cAccent) })
         h.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         if (back != null) h.addView(TextView(this).apply {
-            text = "‹ $back"; textSize = 13f; setTextColor(0xCCFFFFFF.toInt())
+            text = "‹ $back"; textSize = 13f; setTextColor(cText2)
             setBackgroundResource(R.drawable.dock_bg); setPadding(dp(14), dp(6), dp(14), dp(6))
             isFocusable = true; isClickable = true
             setOnClickListener { onBackPressed() }
@@ -129,14 +135,14 @@ class QuranActivity : Activity() {
             val art = ImageView(this@QuranActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             card.addView(art, LinearLayout.LayoutParams(-1, dp(132)))
             val box = LinearLayout(this@QuranActivity).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(10)); setBackgroundColor(0x66000000)
+                orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(10)); setBackgroundColor(cBox)
             }
             val name = TextView(this@QuranActivity).apply {
-                textSize = 17f; setTextColor(0xFFFFFFFF.toInt()); maxLines = 1
+                textSize = 17f; setTextColor(cText); maxLines = 1
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             }
-            val sub = TextView(this@QuranActivity).apply { textSize = 12f; setTextColor(0xFF7EDDB4.toInt()) }
-            val now = TextView(this@QuranActivity).apply { textSize = 11f; setTextColor(0xFFEBC77A.toInt()); visibility = View.GONE }
+            val sub = TextView(this@QuranActivity).apply { textSize = 12f; setTextColor(cAccent) }
+            val now = TextView(this@QuranActivity).apply { textSize = 11f; setTextColor(cGold); visibility = View.GONE }
             box.addView(name); box.addView(sub); box.addView(now)
             card.addView(box)
             Ui.zoom(card, 1.05f)
@@ -226,16 +232,16 @@ class QuranActivity : Activity() {
         rounded(side, 18)
         val art = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(Quran.art(this@QuranActivity, r)) }
         side.addView(art, LinearLayout.LayoutParams(-1, 0, 1f))
-        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(14)); setBackgroundColor(0x66000000) }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(14)); setBackgroundColor(cBox) }
         info.addView(TextView(this).apply {
-            text = r.name; textSize = 21f; setTextColor(0xFFFFFFFF.toInt())
+            text = r.name; textSize = 21f; setTextColor(cText)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         })
         info.addView(TextView(this).apply {
             text = L.t("رواية ", "Riwaya ", "Riwaya ") + r.riwaya + L.t(" • 114 سورة", " • 114 sourates", " • 114 surahs")
-            textSize = 13f; setTextColor(0xFF7EDDB4.toInt())
+            textSize = 13f; setTextColor(cAccent)
         })
-        val now = TextView(this).apply { textSize = 14f; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, dp(10), 0, 0) }
+        val now = TextView(this).apply { textSize = 14f; setTextColor(cText); setPadding(0, dp(10), 0, 0) }
         info.addView(now)
         val ctl = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -308,15 +314,15 @@ class QuranActivity : Activity() {
             }
             val num = TextView(this@QuranActivity).apply {
                 setBackgroundResource(R.drawable.star_badge); gravity = Gravity.CENTER
-                textSize = 12f; setTextColor(0xFFEBC77A.toInt())
+                textSize = 12f; setTextColor(cGold)
             }
             row.addView(num, LinearLayout.LayoutParams(dp(40), dp(40)))
             val texts = LinearLayout(this@QuranActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
             val name = TextView(this@QuranActivity).apply {
-                textSize = 19f; setTextColor(0xFFFFFFFF.toInt())
+                textSize = 19f; setTextColor(cText)
                 typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             }
-            val meta = TextView(this@QuranActivity).apply { textSize = 11f; setTextColor(0xA0FFFFFF.toInt()) }
+            val meta = TextView(this@QuranActivity).apply { textSize = 11f; setTextColor(cText2) }
             texts.addView(name); texts.addView(meta)
             row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
             val state = TextView(this@QuranActivity).apply { textSize = 12f }
@@ -346,10 +352,10 @@ class QuranActivity : Activity() {
             if (on) {
                 val paused = RadioState.status == RadioState.Status.PAUSED
                 h.state.text = if (paused) "▶ " + L.t("متوقف", "Pause", "Paused") else "❚❚ " + L.t("يُشغَّل الآن", "En lecture", "Now playing")
-                h.state.setTextColor(0xFF7EDDB4.toInt())
+                h.state.setTextColor(cAccent)
             } else {
                 h.state.text = "▶"
-                h.state.setTextColor(0x55FFFFFF)
+                h.state.setTextColor(cText2)
             }
         }
     }

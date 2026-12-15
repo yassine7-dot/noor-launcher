@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_dark">#FF0A0A0D</color>
-    <color name="surface">#FF1B1B20</color>
-    <color name="surface2">#FF2A2A31</color>
-    <color name="text">#FFF5F5F7</color>
-    <color name="text2">#FF9B9BA4</color>
+    <!-- المظهر الفاتح (الداكن في values-night) -->
+    <color name="bg_dark">#FFE9EDF2</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="surface2">#FFE2E7ED</color>
+    <color name="text">#FF1B2330</color>
+    <color name="text2">#FF5A6576</color>
     <color name="ink">#FF0A0A0D</color>
-    <color name="accent">#FF30D158</color>
+    <color name="accent">#FF1E7BD8</color>
     <color name="live">#FFFF453A</color>
-    <!-- اسم قديم يُستعمل في الكود -->
-    <color name="gold">#FF30D158</color>
-    <color name="gold_dark">#FF1E9E43</color>
+    <color name="gold">#FF1E9E5A</color>
+    <color name="gold_dark">#FF157A44</color>
+    <color name="accent2">#FF157A44</color>
 </resources>

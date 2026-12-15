@@ -30,7 +30,7 @@ object Ui {
     }
 
     fun dialog(ctx: Context): AlertDialog.Builder =
-        AlertDialog.Builder(ctx, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder(ctx, if (Prefs(ctx).themeDark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
 
     fun fmtTime(ms: Long, use24h: Boolean): String {
         val c = Calendar.getInstance().apply { timeInMillis = ms }

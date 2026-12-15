@@ -45,7 +45,17 @@ object L {
         val cfg = Configuration(res.configuration)
         cfg.setLocale(locale)
         cfg.setLayoutDirection(locale)
+        // لون الواجهة: داكن (night) أو فاتح
+        val night = Prefs(a).themeDark
+        cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
         res.updateConfiguration(cfg, res.displayMetrics)
+        // الشاشات التي تستعمل AppTheme فقط (الشاشة الهادئة والأذان لها مظهرها الخاص)
+        val th = try { a.packageManager.getActivityInfo(a.componentName, 0).themeResource } catch (_: Exception) { -1 }
+        if (th == 0 || th == R.style.AppTheme) {
+            a.setTheme(R.style.AppTheme)
+            a.window.setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(a, R.drawable.bg_main))
+        }
         // اتجاه الكتابة: من اليمين لليسار للعربية، ومن اليسار لليمين للفرنسية والإنجليزية
         a.window.decorView.layoutDirection = dir()
     }
