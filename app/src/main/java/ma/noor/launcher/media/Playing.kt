@@ -40,7 +40,7 @@ object Playing {
             val quran = Quran.parse(st.url) != null
             val sub = if (quran) RadioState.detail else st.subtitle
             return Item(st.name, sub, if (quran) L.t("القرآن الكريم", "Saint Coran", "Holy Quran") else L.t("الإذاعة", "Radio", "Radio"),
-                monogram(st.name, st.color), RadioState.status != RadioState.Status.PAUSED, true, quran, null)
+                if (quran) Quran.art(ctx, Quran.reciter(Quran.parse(st.url)!!.first)) else monogram(st.name, st.color), RadioState.status != RadioState.Status.PAUSED, true, quran, null)
         }
         val c = external(ctx) ?: return null
         val md = c.metadata ?: return null

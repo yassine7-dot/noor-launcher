@@ -117,9 +117,9 @@ class MainActivity : Activity() {
 
         btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        btnQuran.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 0)) }
+        btnQuran.setOnClickListener { startActivity(Intent(this, QuranActivity::class.java)) }
         btnQuran.setOnLongClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)); true }
-        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 1)) }
+        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 0)) }
         btnPlayStop.setOnClickListener {
             val it0 = npItem
             if (it0 != null) { ma.noor.launcher.media.Playing.toggle(this, it0); handler.postDelayed({ updateNowPlaying() }, 400) }

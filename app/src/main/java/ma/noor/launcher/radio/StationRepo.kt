@@ -70,7 +70,8 @@ object StationRepo {
 
     fun defaultQuran(p: Prefs): Station =
         p.lastQuranStation?.let { s -> try { Station.fromJson(org.json.JSONObject(s)) } catch (e: Exception) { null } }
-            ?: QURAN.first()
+            ?.takeIf { ma.noor.launcher.quran.Quran.parse(it.url) != null }
+            ?: ma.noor.launcher.quran.Quran.station("dosari", 1)
 
     fun last(p: Prefs): Station? =
         p.lastStation?.let { s -> try { Station.fromJson(org.json.JSONObject(s)) } catch (e: Exception) { null } }

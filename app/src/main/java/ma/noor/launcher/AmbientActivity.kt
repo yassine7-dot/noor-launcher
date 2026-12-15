@@ -60,8 +60,8 @@ class AmbientActivity : Activity() {
                 if (musicCard.visibility == View.VISIBLE) musicCard.animate().alpha(0f).setDuration(600).withEndAction { musicCard.visibility = View.GONE }.start()
                 lastTrack = ""
             } else {
-                // القرآن: اسم القارئ وصورته فقط
-                val sub = if (t.isQuran) "" else t.sub
+                // القرآن: اسم القارئ وصورته والسورة الحالية
+                val sub = t.sub
                 val key = t.title + "|" + sub + "|" + t.ours
                 if (key != lastTrack) {
                     lastTrack = key

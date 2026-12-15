@@ -23,9 +23,7 @@ import ma.noor.launcher.radio.StationRepo
 import java.util.concurrent.Executors
 
 class RadioActivity : Activity() {
-    private val reciters = ma.noor.launcher.quran.Quran.RECITERS
-    private val tabNames = listOf(L.t("القرآن الكريم", "Saint Coran", "Holy Quran")) +
-        reciters.map { it.name + L.t(" • 60 حزباً", " • 60 hizb", " • 60 hizb") } + listOf(L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("كل إذاعات المغرب", "Toutes les radios du Maroc", "All Moroccan radios"), L.t("قرآن من العالم", "Coran du monde", "Quran worldwide"), L.t("إذاعاتي", "Mes radios", "My radios"))
+    private val tabNames = listOf(L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("كل إذاعات المغرب", "Toutes les radios du Maroc", "All Moroccan radios"), L.t("إذاعاتي", "Mes radios", "My radios"))
     private val tabViews = ArrayList<TextView>()
     private var currentTab = -1
     private var loadToken = 0
@@ -79,7 +77,7 @@ class RadioActivity : Activity() {
         Ui.zoom(btnStop)
         btnStop.setOnClickListener { RadioState.stop(this) }
 
-        val start = intent.getIntExtra("tab", 0).let { if (it == 1) reciters.size + 1 else it }.coerceIn(0, tabViews.size - 1)
+        val start = intent.getIntExtra("tab", 0).coerceIn(0, tabViews.size - 1)
         selectTab(start)
         tabViews[start].requestFocus()
     }
@@ -107,12 +105,9 @@ class RadioActivity : Activity() {
         tabViews.forEachIndexed { j, t -> t.isSelected = j == i }
         loadToken++
         when (i) {
-            0 -> show(StationRepo.QURAN)
-            in 1..reciters.size -> show((1..60).map { ma.noor.launcher.quran.Quran.listItem(reciters[i - 1].id, it) })
-            reciters.size + 1 -> show(StationRepo.MOROCCO)
-            reciters.size + 2 -> loadOnline({ StationRepo.onlineMorocco }, { RadioBrowser.morocco().also { l -> StationRepo.onlineMorocco = l.ifEmpty { null } } })
-            reciters.size + 3 -> loadOnline({ StationRepo.onlineQuran }, { RadioBrowser.quran().also { l -> StationRepo.onlineQuran = l.ifEmpty { null } } })
-            reciters.size + 4 -> show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
+            0 -> show(StationRepo.MOROCCO)
+            1 -> loadOnline({ StationRepo.onlineMorocco }, { RadioBrowser.morocco().also { l -> StationRepo.onlineMorocco = l.ifEmpty { null } } })
+            2 -> show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
         }
     }
 
