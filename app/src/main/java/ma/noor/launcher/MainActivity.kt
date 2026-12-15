@@ -250,6 +250,11 @@ class MainActivity : Activity() {
         dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} " + L.t("هـ", "H", "AH")
         dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
         dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
+        Verses.of(now).let { v ->
+            findViewById<TextView>(R.id.verseLabel).text = L.t("آية اليوم", "Verset du jour", "Verse of the day")
+            findViewById<TextView>(R.id.verseText).text = v.first
+            findViewById<TextView>(R.id.verseRef).text = v.second
+        }
         highlighted = -2
     }
 
@@ -285,7 +290,7 @@ class MainActivity : Activity() {
         for (i in 0 until 6) {
             val v = prayerCards[i]
             val on = i == idx
-            v.setBackgroundResource(if (on) R.drawable.prayer_next_bg else R.drawable.prayer_bg)
+            v.setBackgroundResource(if (on) R.drawable.prayer_next_bg else R.drawable.chip_clear)
             v.findViewById<TextView>(R.id.pName).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text2))
             v.findViewById<TextView>(R.id.pTime).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text))
             v.animate().scaleX(if (on) 1.04f else 1f).scaleY(if (on) 1.04f else 1f).setDuration(250).start()

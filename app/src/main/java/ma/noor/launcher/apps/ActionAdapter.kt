@@ -23,7 +23,7 @@ class ActionAdapter(private val actions: List<Triple<Int, String, () -> Unit>>) 
     override fun getItemCount() = actions.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
+        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_dock, parent, false)
         Ui.zoom(v, 1.1f)
         v.clipToOutline = true
         return VH(v)

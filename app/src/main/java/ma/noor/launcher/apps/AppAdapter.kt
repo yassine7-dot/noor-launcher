@@ -35,7 +35,7 @@ class AppAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
+        val v = LayoutInflater.from(parent.context).inflate(if (grid) R.layout.item_app else R.layout.item_dock, parent, false)
         if (grid) v.layoutParams = v.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
         Ui.zoom(v, 1.1f)
         v.clipToOutline = true
@@ -44,7 +44,7 @@ class AppAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
-        if (e.banner != null) {
+        if (grid && e.banner != null) {
             h.banner.setImageDrawable(e.banner)
             h.banner.visibility = View.VISIBLE
             h.iconBox.visibility = View.GONE
