@@ -86,6 +86,11 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("weather_time", 0L)
         set(v) = sp.edit().putLong("weather_time", v).apply()
 
+    /** وقت انتهاء مؤقّت النوم (0 = متوقف) */
+    var sleepAt: Long
+        get() = sp.getLong("sleep_at", 0L)
+        set(v) = sp.edit().putLong("sleep_at", v).apply()
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit().putLong("last_update_check", v).apply()

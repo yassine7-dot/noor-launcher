@@ -97,7 +97,11 @@ class MainActivity : Activity() {
         val btnQuran = findViewById<View>(R.id.btnQuran)
         val btnRadios = findViewById<View>(R.id.btnRadios)
         listOf(btnCity, btnSettings, btnPlayStop).forEach { Ui.zoom(it, 1.1f) }
-        listOf(btnQuran, btnRadios).forEach { Ui.zoom(it, 1.08f) }
+        val btnSleep = findViewById<View>(R.id.btnSleep)
+        listOf(btnQuran, btnRadios, btnSleep).forEach { Ui.zoom(it, 1.06f) }
+        findViewById<TextView>(R.id.sleepLabel).text = L.t("مؤقّت النوم", "Minuterie", "Sleep timer")
+        btnSleep.setOnClickListener { pickSleep() }
+        btnSleep.setOnLongClickListener { ma.noor.launcher.sleep.SleepTimer.cancel(this); updateSleep(); true }
 
         btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
@@ -250,11 +254,7 @@ class MainActivity : Activity() {
         dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} " + L.t("هـ", "H", "AH")
         dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
         dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
-        Verses.of(now).let { v ->
-            findViewById<TextView>(R.id.verseLabel).text = L.t("آية اليوم", "Verset du jour", "Verse of the day")
-            findViewById<TextView>(R.id.verseText).text = v.first
-            findViewById<TextView>(R.id.verseRef).text = v.second
-        }
+
         highlighted = -2
     }
 
@@ -281,7 +281,8 @@ class MainActivity : Activity() {
         val target = if (idx >= 0) times[idx] else tomorrowFajr
         if (idx < 0) idx = Prayer.FAJR
         nextName.text = Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h)
-        nextCountdown.text = L.t("بعد ", "dans ", "in ") + Ui.fmtDuration(target - ms)
+        nextCountdown.text = Ui.fmtDuration(target - ms)
+        updateSleep()
         if (idx != highlighted) highlight(idx)
     }
 
@@ -295,6 +296,24 @@ class MainActivity : Activity() {
             v.findViewById<TextView>(R.id.pTime).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text))
             v.animate().scaleX(if (on) 1.04f else 1f).scaleY(if (on) 1.04f else 1f).setDuration(250).start()
         }
+    }
+
+    private fun updateSleep() {
+        val r = ma.noor.launcher.sleep.SleepTimer.remaining(this)
+        findViewById<TextView>(R.id.sleepTime).text =
+            if (r == 0L) L.t("متوقف", "Désactivée", "Off") else Ui.fmtDuration(r)
+    }
+
+    private fun pickSleep() {
+        val labels = ma.noor.launcher.sleep.SleepTimer.CHOICES.map { "$it " + L.t("دقيقة", "min", "min") } +
+            L.t("إلغاء المؤقّت", "Annuler la minuterie", "Cancel timer")
+        Ui.dialog(this).setTitle(L.t("مؤقّت النوم", "Minuterie de sommeil", "Sleep timer"))
+            .setItems(labels.toTypedArray()) { _, i ->
+                val ch = ma.noor.launcher.sleep.SleepTimer.CHOICES
+                if (i < ch.size) ma.noor.launcher.sleep.SleepTimer.start(this, ch[i])
+                else ma.noor.launcher.sleep.SleepTimer.cancel(this)
+                updateSleep()
+            }.show()
     }
 
     private fun updateNowPlaying() {

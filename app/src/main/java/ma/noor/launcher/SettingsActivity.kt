@@ -67,6 +67,17 @@ class SettingsActivity : Activity() {
                 .setMessage(L.t("جهازك لا يعرض هذه الصفحة. فعّلها مرة واحدة عبر الأمر:\n\n", "Cette page n'existe pas sur votre appareil. Activez-la une fois avec :\n\n", "Your device doesn't show this page. Enable it once with:\n\n") + ma.noor.launcher.media.NowPlaying.ADB)
                 .setPositiveButton("OK", null).show()
         }
+        row(L.t("إطفاء التلفاز مع مؤقّت النوم", "Éteindre la TV avec la minuterie", "Turn off TV with sleep timer"),
+            if (ma.noor.launcher.sleep.SleepTimer.canSleepDevice(this)) L.t("مفعّل ✓", "Activé ✓", "On ✓") else L.t("اضغط للتفعيل", "Appuyez pour activer", "Press to enable")) {
+            val ok = try {
+                startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, android.content.ComponentName(this, ma.noor.launcher.sleep.SleepAdmin::class.java)))
+                true
+            } catch (_: Exception) { false }
+            if (!ok) Ui.dialog(this).setTitle(L.t("إطفاء التلفاز", "Éteindre la TV", "Turn off TV"))
+                .setMessage(L.t("فعّله مرة واحدة عبر الأمر:\n\n", "Activez-le une fois avec :\n\n", "Enable it once with:\n\n") + ma.noor.launcher.sleep.SleepTimer.ADB)
+                .setPositiveButton("OK", null).show()
+        }
         row(L.t("تصحيح الساعة", "Correction de l'heure", "Clock correction"), AppClock.label(prefs.clockMode)) { pickClock() }
         row(L.t("صيغة الساعة", "Format de l'heure", "Clock format"), if (prefs.use24h) L.t("24 ساعة", "24 heures", "24-hour") else L.t("12 ساعة", "12 heures", "12-hour")) {
             prefs.use24h = !prefs.use24h; build()

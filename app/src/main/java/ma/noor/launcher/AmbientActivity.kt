@@ -63,7 +63,7 @@ class AmbientActivity : Activity() {
                 val key = t.title + "|" + t.artist
                 if (key != lastTrack) {
                     lastTrack = key
-                    musicApp.text = "♪  " + t.app.uppercase()
+                    musicApp.text = "● " + t.app
                     musicTitle.text = t.title
                     musicArtist.text = t.artist
                     musicArtist.visibility = if (t.artist.isBlank()) View.GONE else View.VISIBLE
@@ -124,34 +124,35 @@ class AmbientActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = L.dir()
-            setPadding(dp(12), dp(12), dp(22), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0x66000000) }
+            setPadding(dp(6), dp(6), dp(14), dp(6))
+            background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0x66000000) }
             visibility = View.GONE
         }
         musicArt = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
-            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(0xFF2A2A31.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(7).toFloat(); setColor(0xFF2A2A31.toInt()) }
         }
-        musicCard.addView(musicArt, LinearLayout.LayoutParams(dp(78), dp(78)))
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        musicCard.addView(musicArt, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
         musicApp = TextView(this).apply {
-            textSize = 12f; setTextColor(0xFF30D158.toInt()); letterSpacing = 0.12f
+            textSize = 9f; setTextColor(0xB3FFFFFF.toInt()); setPadding(dp(10), 0, 0, 0)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         musicTitle = TextView(this).apply {
-            textSize = 22f; setTextColor(Color.WHITE); maxLines = 1
+            textSize = 15f; setTextColor(Color.WHITE); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(380)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         musicArtist = TextView(this).apply {
-            textSize = 16f; setTextColor(0xCCFFFFFF.toInt()); maxLines = 1
+            textSize = 12f; setTextColor(0xCCFFFFFF.toInt()); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = dp(380)
         }
-        texts.addView(musicApp); texts.addView(musicTitle); texts.addView(musicArtist)
+        texts.addView(musicTitle); texts.addView(musicArtist)
         musicCard.addView(texts)
+        musicCard.addView(musicApp)
         root.addView(musicCard, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(dp(40), 0, dp(40), dp(36))
+            setMargins(dp(40), 0, dp(40), dp(42))
         })
         setContentView(root)
 
