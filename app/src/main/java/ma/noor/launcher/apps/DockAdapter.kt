@@ -51,7 +51,7 @@ class DockAdapter(
         root.addView(banner, FrameLayout.LayoutParams(-1, -1))
         val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val icon = ImageView(c)
-        box.addView(icon, LinearLayout.LayoutParams(dp(30), dp(30)))
+        box.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
         val label = TextView(c).apply {
             textSize = 8.5f; maxLines = 1; gravity = Gravity.CENTER
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -90,17 +90,19 @@ class DockAdapter(
         val special = e.pkg.startsWith("noor.")
         val bg: Int
         val fg: Int
-        if (e.banner != null) {
+        if (special && e.banner != null) {
+            // القرآن والإذاعات: رسم خاص كامل
             h.banner.setImageDrawable(e.banner); h.banner.visibility = View.VISIBLE
             h.box.visibility = View.GONE
-            h.cap.visibility = if (special) View.VISIBLE else View.GONE
+            h.cap.visibility = View.VISIBLE
             h.cap.text = e.label
             bg = Color.BLACK; fg = Color.WHITE
         } else {
+            // باقي التطبيقات: الشعار في الوسط والاسم صغير تحته، والخلفية بلون التطبيق
             h.banner.visibility = View.GONE; h.cap.visibility = View.GONE; h.box.visibility = View.VISIBLE
-            h.icon.setImageDrawable(e.icon)
+            h.icon.setImageDrawable(e.icon ?: e.banner)
             h.label.text = e.label
-            bg = colors.getOrPut(e.pkg) { avg(e.icon) }
+            bg = colors.getOrPut(e.pkg) { avg(e.banner ?: e.icon) }
             fg = if (lum(bg) > 0.6f) 0xFF1B2330.toInt() else Color.WHITE
         }
         setBase(h, bg, fg)
