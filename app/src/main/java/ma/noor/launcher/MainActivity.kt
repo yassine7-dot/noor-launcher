@@ -4,15 +4,22 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ma.noor.launcher.adhan.AdhanScheduler
@@ -20,47 +27,49 @@ import ma.noor.launcher.apps.AppAdapter
 import ma.noor.launcher.apps.AppEntry
 import ma.noor.launcher.apps.AppsRepo
 import ma.noor.launcher.boot.AutoStart
+import ma.noor.launcher.media.Posters
 import ma.noor.launcher.prayer.Prayer
 import ma.noor.launcher.prayer.PrayerRepo
-import ma.noor.launcher.radio.RadioState
-import ma.noor.launcher.radio.StationRepo
 import java.util.Calendar
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var clock: TextView
-    private lateinit var seconds: TextView
     private lateinit var ampm: TextView
-    private lateinit var dayName: TextView
-    private lateinit var dateGreg: TextView
-    private lateinit var btnCity: TextView
+    private lateinit var infoText: TextView
+    private lateinit var weatherIcon: ImageView
+    private lateinit var prayerPill: View
+    private lateinit var prayerRing: RingView
     private lateinit var nextName: TextView
+    private lateinit var nextTime: TextView
     private lateinit var nextCountdown: TextView
-    private lateinit var npText: TextView
-    private lateinit var btnPlayStop: ImageView
-    private lateinit var npSub: TextView
-    private lateinit var npCaption: TextView
-    private lateinit var npArt: ImageView
-    private var npItem: ma.noor.launcher.media.Playing.Item? = null
-    private var npKey = ""
-    private var npDialog: android.app.Dialog? = null
+    private lateinit var watchBox: View
+    private lateinit var watchRow: RecyclerView
+    private lateinit var quickPanel: LinearLayout
+    private lateinit var quickRow: LinearLayout
+    private lateinit var appsRow: RecyclerView
+    private lateinit var moveHint: TextView
     private lateinit var appsAdapter: AppAdapter
+    private val watchAdapter = WatchAdapter()
 
-    private val prayerCards = ArrayList<View>()
     private var times = LongArray(6)
     private var tomorrowFajr = 0L
+    private var yesterdayIsha = 0L
     private var timesKey = ""
-    private var highlighted = -2
+    private var dateText = ""
+    private var weather: Weather.Now? = null
+    private var posters: List<Posters.Item> = emptyList()
 
     private val handler = Handler(Looper.getMainLooper())
-    private val radioListener: () -> Unit = { updateNowPlaying() }
     private val ticker = object : Runnable {
         override fun run() {
             tick()
             handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L + 10)
         }
     }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,80 +78,60 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
 
         clock = findViewById(R.id.clock)
-        seconds = findViewById(R.id.seconds)
         ampm = findViewById(R.id.ampm)
-        dayName = findViewById(R.id.dayName)
-        dateGreg = findViewById(R.id.dateGreg)
-        btnCity = findViewById(R.id.btnCity)
+        infoText = findViewById(R.id.infoText)
+        weatherIcon = findViewById(R.id.weatherIcon)
+        prayerPill = findViewById(R.id.prayerPill)
+        prayerRing = findViewById(R.id.prayerRing)
         nextName = findViewById(R.id.nextName)
+        nextTime = findViewById(R.id.nextTime)
         nextCountdown = findViewById(R.id.nextCountdown)
-        npText = findViewById(R.id.npText)
-        btnPlayStop = findViewById(R.id.btnPlayStop)
-        npSub = findViewById(R.id.npSub)
-        npCaption = findViewById(R.id.npCaption)
-        npArt = findViewById(R.id.npArt)
-        npArt.clipToOutline = true
-        npArt.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(v: View, o: android.graphics.Outline) {
-                o.setRoundRect(0, 0, v.width, v.height, 8 * resources.displayMetrics.density)
-            }
-        }
+        watchBox = findViewById(R.id.watchBox)
+        watchRow = findViewById(R.id.watchRow)
+        quickPanel = findViewById(R.id.quickPanel)
+        quickRow = findViewById(R.id.quickRow)
+        appsRow = findViewById(R.id.appsRow)
+        moveHint = findViewById(R.id.moveHint)
 
-        val navHome = findViewById<View>(R.id.navHome)
-        val navRadio = findViewById<View>(R.id.navRadio)
-        val navApps = findViewById<View>(R.id.navApps)
-        navHome.isSelected = true
-        navRadio.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java)) }
-        navApps.setOnClickListener { startActivity(Intent(this, AppsActivity::class.java)) }
+        // الاتجاه داخل البطاقات حسب اللغة (الشريط العلوي ثابت: الساعة يساراً)
+        listOf<View>(prayerPill, findViewById<View>(R.id.infoLine), watchBox, quickPanel, findViewById<View>(R.id.dock)).forEach { it.layoutDirection = L.dir() }
 
-        val row = findViewById<LinearLayout>(R.id.prayerRow)
-        for (i in 0 until 6) {
-            val v = layoutInflater.inflate(R.layout.item_prayer, row, false)
-            v.findViewById<TextView>(R.id.pName).text = Prayer.NAMES[i]
-            row.addView(v)
-            prayerCards += v
-        }
+        findViewById<TextView>(R.id.watchTitle).text = L.t("شاهد الآن", "À regarder", "Watch now")
+        findViewById<TextView>(R.id.quickTitle).text = L.t("الإعدادات السريعة", "Paramètres rapides", "Quick settings")
 
-        val btnSettings = findViewById<View>(R.id.btnSettings)
-        val btnQuran = findViewById<View>(R.id.btnQuran)
-        val btnRadios = findViewById<View>(R.id.btnRadios)
-        listOf(btnCity, btnSettings, btnPlayStop).forEach { Ui.zoom(it, 1.1f) }
-        val btnSleep = findViewById<View>(R.id.btnSleep)
-        val npTile = findViewById<View>(R.id.npTile)
-        listOf(btnQuran, btnRadios, btnSleep, npTile).forEach { Ui.zoom(it, 1.06f) }
-        npTile.setOnClickListener { openMiniPlayer() }
-        findViewById<TextView>(R.id.sleepLabel).text = L.t("مؤقّت النوم", "Minuterie", "Sleep timer")
-        btnSleep.setOnClickListener { pickSleep() }
-        btnSleep.setOnLongClickListener { ma.noor.launcher.sleep.SleepTimer.cancel(this); updateSleep(); true }
+        // أيقونات الشريط
+        val dkHome = findViewById<View>(R.id.dkHome)
+        val dkSettings = findViewById<View>(R.id.dkSettings)
+        val dkApps = findViewById<View>(R.id.dkApps)
+        val dkMenu = findViewById<View>(R.id.dkMenu)
+        dkHome.isSelected = true
+        dkHome.setOnClickListener { hideQuick(); appsRow.getChildAt(0)?.requestFocus() }
+        dkSettings.setOnClickListener { if (quickPanel.visibility == View.VISIBLE) hideQuick() else showQuick() }
+        dkApps.setOnClickListener { hideQuick(); startActivity(Intent(this, AppsActivity::class.java)) }
+        dkMenu.setOnClickListener { hideQuick(); openMenu() }
+        listOf(dkHome, dkSettings, dkApps, dkMenu).forEach { Ui.zoom(it, 1.12f) }
+        dkHome.contentDescription = L.t("الرئيسية", "Accueil", "Home")
+        dkSettings.contentDescription = L.t("الإعدادات", "Paramètres", "Settings")
+        dkApps.contentDescription = L.t("كل التطبيقات", "Toutes les applis", "All apps")
+        dkMenu.contentDescription = L.t("القائمة", "Menu", "Menu")
 
-        btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        btnQuran.setOnClickListener { startActivity(Intent(this, QuranActivity::class.java)) }
-        btnQuran.setOnLongClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)); true }
-        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 0)) }
-        btnPlayStop.setOnClickListener {
-            val it0 = npItem
-            if (it0 != null) { ma.noor.launcher.media.Playing.toggle(this, it0); handler.postDelayed({ updateNowPlaying() }, 400) }
-            else {
-                val st = StationRepo.last(prefs)
-                if (st != null) RadioState.play(this, st)
-                else startActivity(Intent(this, RadioActivity::class.java))
-            }
-        }
-
-        val rv = findViewById<RecyclerView>(R.id.appsRow)
-        rv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        rv.setHasFixedSize(true)
-        rv.itemAnimator = null
-        appsAdapter = AppAdapter(false, { Ui.launch(this, it) }, { Ui.appMenu(this, it) { showApps(AppsRepo.cache) } })
+        // شريط التطبيقات
+        appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        appsRow.itemAnimator = null
+        appsAdapter = AppAdapter(false, { e -> if (appsAdapter.moving == null) { hideQuick(); Ui.launch(this, e) } else endMove() }, { appMenu(it) })
+        appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         val actions = ma.noor.launcher.apps.ActionAdapter(listOf(
             Triple(R.drawable.ic_add, getString(R.string.add)) { AppsActivity.pick(this) },
-            Triple(R.drawable.ic_apps, getString(R.string.all)) { startActivity(Intent(this, AppsActivity::class.java)) },
         ))
-        rv.adapter = androidx.recyclerview.widget.ConcatAdapter(appsAdapter, actions)
+        appsRow.adapter = androidx.recyclerview.widget.ConcatAdapter(appsAdapter, actions)
         showApps(AppsRepo.cache)
 
-        btnQuran.requestFocus()
+        // شاهد الآن
+        watchRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        watchRow.itemAnimator = null
+        watchRow.adapter = watchAdapter
+
+        appsRow.post { appsRow.getChildAt(0)?.requestFocus() }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -189,40 +178,38 @@ class MainActivity : Activity() {
         resetIdle()
         handler.removeCallbacks(weatherTick)
         handler.post(weatherTick)
-        timesKey = "" // إعادة الحساب في حال تغيرت الإعدادات
-        btnCity.text = L.city(prefs.cityName)
+        timesKey = ""
+        prayerPill.visibility = if (prefs.showPrayer) View.VISIBLE else View.GONE
         handler.removeCallbacks(ticker)
         handler.post(ticker)
-        RadioState.addListener(radioListener)
-        updateNowPlaying()
-        AppsRepo.loadAsync(this) { showApps(it) }
+        AppsRepo.loadAsync(this) { showApps(it); loadPosters() }
+        loadPosters()
+        if (quickPanel.visibility == View.VISIBLE) buildQuick()
         AdhanScheduler.schedule(this)
         ma.noor.launcher.update.Updater.autoCheck(this)
     }
 
-    /** الشاشة الهادئة: تبدأ بعد مدة بدون أي ضغطة في الريموت */
     private val idle = Runnable {
         if (!isFinishing && prefs.ambientMinutes > 0) startActivity(Intent(this, AmbientActivity::class.java))
     }
 
     private val weatherTick = object : Runnable {
         override fun run() {
-            refreshWeather()
+            Weather.update(this@MainActivity, false) { w -> weather = w; bindInfo() }
             handler.postDelayed(this, 30 * 60 * 1000L)
         }
     }
 
-    private fun refreshWeather(force: Boolean = false) {
-        Weather.update(this, force) { w -> bindWeather(w) }
-    }
-
-    private fun bindWeather(w: Weather.Now?) {
-        val vis = if (w == null) View.GONE else View.VISIBLE
-        listOf(R.id.weatherIcon, R.id.weatherTemp, R.id.weatherInfo, R.id.weatherSep).forEach { findViewById<View>(it).visibility = vis }
-        if (w == null) return
-        findViewById<ImageView>(R.id.weatherIcon).setImageResource(Weather.icon(w))
-        findViewById<TextView>(R.id.weatherTemp).text = "${w.temp}°"
-        findViewById<TextView>(R.id.weatherInfo).text = Weather.label(w.code) + "  ${w.max}° / ${w.min}°"
+    private fun bindInfo() {
+        val w = weather
+        val parts = ArrayList<String>()
+        if (w != null) {
+            weatherIcon.setImageResource(Weather.icon(w)); weatherIcon.visibility = View.VISIBLE
+            parts += "${w.temp}°"
+        } else weatherIcon.visibility = View.GONE
+        parts += L.city(prefs.cityName)
+        if (dateText.isNotEmpty()) parts += dateText
+        infoText.text = parts.joinToString(" • ")
     }
 
     private fun resetIdle() {
@@ -240,34 +227,290 @@ class MainActivity : Activity() {
         handler.removeCallbacks(idle)
         handler.removeCallbacks(weatherTick)
         handler.removeCallbacks(ticker)
-        RadioState.removeListener(radioListener)
+        if (appsAdapter.moving != null) endMove()
         super.onPause()
     }
 
     @Deprecated("Launcher: زر الرجوع لا يغلق الشاشة الرئيسية")
-    override fun onBackPressed() { /* لا شيء */ }
+    override fun onBackPressed() {
+        if (appsAdapter.moving != null) { endMove(); return }
+        if (quickPanel.visibility == View.VISIBLE) { hideQuick(); findViewById<View>(R.id.dkSettings).requestFocus() }
+    }
 
+    // ---------------- التطبيقات ----------------
     private fun showApps(all: List<AppEntry>) {
+        if (!prefs.dockV2 && all.isNotEmpty()) {
+            // الترقية: القرآن والإذاعات كتطبيقات في الشريط
+            val old = prefs.favorites.ifEmpty { all.filter { !it.pkg.startsWith("noor.") }.take(8).map { it.pkg } }
+            prefs.favorites = listOf(AppsRepo.QURAN, AppsRepo.RADIO) + old.filter { it != AppsRepo.QURAN && it != AppsRepo.RADIO }
+            prefs.dockV2 = true
+        }
         val favs = prefs.favorites
-        val list = if (favs.isEmpty()) all.take(14)
-        else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }
+        val list = if (favs.isEmpty()) all.take(10) else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }
         appsAdapter.items = list
     }
 
+    private fun appMenu(e: AppEntry) {
+        val special = e.pkg.startsWith("noor.")
+        val items = mutableListOf(
+            L.t("تحريك", "Déplacer", "Move"),
+            L.t("إزالة من الشاشة الرئيسية", "Retirer de l'accueil", "Remove from home"),
+        )
+        if (!special) {
+            items += L.t("إلغاء التثبيت", "Désinstaller", "Uninstall")
+            items += L.t("معلومات التطبيق", "Infos sur l'appli", "App info")
+        }
+        Ui.dialog(this).setTitle(e.label).setItems(items.toTypedArray()) { _, i ->
+            when (i) {
+                0 -> startMove(e)
+                1 -> { prefs.favorites = prefs.favorites.filter { it != e.pkg }; showApps(AppsRepo.cache) }
+                2 -> Ui.safeStart(this, Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}")))
+                3 -> Ui.safeStart(this, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${e.pkg}")))
+            }
+        }.show()
+    }
+
+    private fun startMove(e: AppEntry) {
+        if (!prefs.favorites.contains(e.pkg)) prefs.favorites = appsAdapter.items.map { it.pkg }
+        appsAdapter.moving = e.pkg
+        appsAdapter.notifyDataSetChanged()
+        moveHint.text = L.t("◀ ▶ حرّك التطبيق • OK للتأكيد", "◀ ▶ Déplacer l'appli • OK pour valider", "◀ ▶ Move the app • OK to confirm")
+        moveHint.visibility = View.VISIBLE
+        focusApp(e.pkg)
+    }
+
+    private fun endMove() {
+        val p = appsAdapter.moving
+        appsAdapter.moving = null
+        appsAdapter.notifyDataSetChanged()
+        moveHint.visibility = View.GONE
+        if (p != null) focusApp(p)
+    }
+
+    private fun moveKey(e: AppEntry, k: Int, ev: KeyEvent): Boolean {
+        if (appsAdapter.moving != e.pkg) return false
+        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) return true
+        if (k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false
+        if (ev.action != KeyEvent.ACTION_DOWN) return true
+        val rtl = appsRow.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val step = if ((k == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
+        val favs = prefs.favorites.toMutableList()
+        val i = favs.indexOf(e.pkg)
+        val j = i + step
+        if (i < 0 || j !in favs.indices) return true
+        favs[i] = favs[j]; favs[j] = e.pkg
+        prefs.favorites = favs
+        showApps(AppsRepo.cache)
+        focusApp(e.pkg)
+        return true
+    }
+
+    private fun focusApp(pkg: String) {
+        val pos = appsAdapter.items.indexOfFirst { it.pkg == pkg }
+        if (pos < 0) return
+        appsRow.scrollToPosition(pos)
+        appsRow.post { appsRow.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
+    }
+
+    // ---------------- القائمة ----------------
+    private fun openMenu() {
+        val items = arrayOf(
+            L.t("مؤقت النوم", "Minuterie de sommeil", "Sleep timer"),
+            L.t("الشاشة الهادئة", "Écran ambiant", "Ambient screen"),
+            L.t("اختيار الخلفية", "Choisir le fond d'écran", "Choose wallpaper"),
+        )
+        Ui.dialog(this).setItems(items) { _, i ->
+            when (i) {
+                0 -> pickSleep()
+                1 -> startActivity(Intent(this, AmbientActivity::class.java))
+                2 -> startActivity(Intent(this, WallpaperPickerActivity::class.java))
+            }
+        }.show()
+    }
+
+    private fun pickSleep() {
+        val r = ma.noor.launcher.sleep.SleepTimer.remaining(this)
+        val labels = ma.noor.launcher.sleep.SleepTimer.CHOICES.map { "$it " + L.t("دقيقة", "min", "min") } +
+            L.t("إلغاء المؤقّت", "Annuler la minuterie", "Cancel timer")
+        val title = L.t("مؤقّت النوم", "Minuterie de sommeil", "Sleep timer") +
+            if (r > 0) " • " + L.t("باقي ", "reste ", "left ") + fmtLeft(r) else ""
+        Ui.dialog(this).setTitle(title)
+            .setItems(labels.toTypedArray()) { _, i ->
+                val ch = ma.noor.launcher.sleep.SleepTimer.CHOICES
+                if (i < ch.size) ma.noor.launcher.sleep.SleepTimer.start(this, ch[i])
+                else ma.noor.launcher.sleep.SleepTimer.cancel(this)
+                if (quickPanel.visibility == View.VISIBLE) buildQuick()
+            }.show()
+    }
+
+    // ---------------- الإعدادات السريعة ----------------
+    private fun showQuick() {
+        buildQuick()
+        quickPanel.visibility = View.VISIBLE
+        watchBox.visibility = View.GONE
+        findViewById<View>(R.id.dkSettings).isSelected = true
+        findViewById<View>(R.id.dkHome).isSelected = false
+        quickRow.post { quickRow.getChildAt(0)?.requestFocus() }
+    }
+
+    private fun hideQuick() {
+        if (quickPanel.visibility != View.VISIBLE) return
+        quickPanel.visibility = View.GONE
+        findViewById<View>(R.id.dkSettings).isSelected = false
+        findViewById<View>(R.id.dkHome).isSelected = true
+        updateWatchVisibility()
+    }
+
+    private fun wifiOn(): Boolean = try {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        if (Build.VERSION.SDK_INT >= 23) {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
+        } else {
+            cm.activeNetworkInfo?.type == android.net.ConnectivityManager.TYPE_WIFI
+        }
+    } catch (_: Exception) { false }
+
+    private fun btOn(): Boolean = try {
+        android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+    } catch (_: Throwable) { false }
+
+    private fun buildQuick() {
+        val dark = prefs.themeDark
+        quickPanel.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (dark) intArrayOf(0xE6101722.toInt(), 0xE00A0F18.toInt()) else intArrayOf(0xD9EEF1F5.toInt(), 0xCCE2E7ED.toInt()))
+        val ink = if (dark) 0xFFFFFFFF.toInt() else 0xFF1B2330.toInt()
+        findViewById<TextView>(R.id.quickTitle).setTextColor(ink)
+        val focusedIdx = (0 until quickRow.childCount).firstOrNull { quickRow.getChildAt(it).hasFocus() }
+        quickRow.removeAllViews()
+        val st = { a: String -> Ui.safeStart(this, Intent(a)) }
+        val items = listOf(
+            Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { st(Settings.ACTION_WIFI_SETTINGS) },
+            Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { st(Settings.ACTION_BLUETOOTH_SETTINGS) },
+            Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { st(Settings.ACTION_APPLICATION_SETTINGS) },
+            Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
+            Triple(R.drawable.qs_tv, L.t("إعدادات الجهاز", "Paramètres TV", "Device settings"), false) to { st(Settings.ACTION_SETTINGS) },
+            Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { pickSleep() },
+            Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { startActivity(Intent(this, SettingsActivity::class.java)) },
+        )
+        for ((info, action) in items) {
+            val (icon, label, on) = info
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                isFocusable = true; isClickable = true
+                setOnClickListener { action() }
+            }
+            val circle = ImageView(this).apply {
+                setImageResource(icon)
+                val pad = dp(14); setPadding(pad, pad, pad, pad)
+                val ringBg = { f: Boolean ->
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        when {
+                            on -> { setColor(0xFF1E7BD8.toInt()); setStroke(dp(if (f) 3 else 0), if (dark) 0xFFFFFFFF.toInt() else 0xFF1B2330.toInt()) }
+                            f -> { setColor(if (dark) 0xFFFFFFFF.toInt() else 0xFFFFFFFF.toInt()); setStroke(dp(3), if (dark) 0xFF5FE3A6.toInt() else 0xFF1B2330.toInt()) }
+                            else -> { setColor(if (dark) 0x1FFFFFFF else 0xCCFFFFFF.toInt()); setStroke(dp(1), if (dark) 0x33FFFFFF else 0xFFC3CAD4.toInt()) }
+                        }
+                    }
+                }
+                background = ringBg(false)
+                imageTintList = android.content.res.ColorStateList.valueOf(if (on) 0xFFFFFFFF.toInt() else if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt())
+                col.setOnFocusChangeListener { v, f ->
+                    background = ringBg(f)
+                    if (!on) imageTintList = android.content.res.ColorStateList.valueOf(
+                        if (f) 0xFF1B2330.toInt() else if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt())
+                    v.animate().scaleX(if (f) 1.1f else 1f).scaleY(if (f) 1.1f else 1f).setDuration(150).start()
+                }
+            }
+            col.addView(circle, LinearLayout.LayoutParams(dp(54), dp(54)))
+            col.addView(TextView(this).apply {
+                text = label; textSize = 12f; setTextColor(ink); gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(0, dp(8), 0, 0); maxLines = 1
+            })
+            quickRow.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        focusedIdx?.let { i -> quickRow.post { quickRow.getChildAt(i)?.requestFocus() } }
+    }
+
+    // ---------------- شاهد الآن ----------------
+    private fun loadPosters() {
+        if (!prefs.showWatch) { posters = emptyList(); updateWatchVisibility(); return }
+        Posters.load(this) { list -> posters = list; watchAdapter.notifyDataSetChanged(); updateWatchVisibility() }
+    }
+
+    private fun updateWatchVisibility() {
+        watchBox.visibility = if (prefs.showWatch && posters.isNotEmpty() && quickPanel.visibility != View.VISIBLE) View.VISIBLE else View.GONE
+    }
+
+    private fun openPoster(p: Posters.Item) {
+        val uri = p.intentUri
+        if (uri != null) try {
+            startActivity(Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+        } catch (_: Exception) { }
+        val pkg = Posters.netflyPackage()
+        val e = AppsRepo.cache.firstOrNull { it.pkg == pkg }
+        if (e != null) Ui.launch(this, e)
+        else android.widget.Toast.makeText(this, L.t("ثبّت تطبيق Netfly أولاً", "Installez d'abord l'appli Netfly", "Install the Netfly app first"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    inner class WatchAdapter : RecyclerView.Adapter<WatchAdapter.VH>() {
+        inner class VH(v: View, val img: ImageView, val title: TextView) : RecyclerView.ViewHolder(v)
+
+        override fun getItemCount() = posters.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val box = FrameLayout(this@MainActivity).apply {
+                isFocusable = true; isClickable = true
+                foreground = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.poster_focus)
+                setBackgroundColor(0xFF15181F.toInt())
+                layoutParams = RecyclerView.LayoutParams(dp(184), dp(120)).apply { topMargin = dp(7) }
+            }
+            val img = ImageView(this@MainActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            box.addView(img, FrameLayout.LayoutParams(-1, -1))
+            box.addView(View(this@MainActivity).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xCC000000.toInt(), 0x00000000))
+            }, FrameLayout.LayoutParams(-1, -1))
+            box.addView(TextView(this@MainActivity).apply {
+                text = "N"; textSize = 15f; setTextColor(0xFFE5303A.toInt())
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(5), dp(8), 0) })
+            val title = TextView(this@MainActivity).apply {
+                textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); maxLines = 2
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                setShadowLayer(8f, 0f, 2f, 0xFF000000.toInt())
+            }
+            box.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(10), 0, dp(10), dp(8)) })
+            box.setOnFocusChangeListener { v, f ->
+                v.animate().scaleX(if (f) 1.12f else 1f).scaleY(if (f) 1.12f else 1f).translationZ(if (f) 20f else 0f).setDuration(160).start()
+            }
+            return VH(box, img, title)
+        }
+
+        override fun onBindViewHolder(h: VH, position: Int) {
+            val p = posters[position]
+            h.title.text = p.title
+            Posters.into(this@MainActivity, p.image, h.img)
+            h.itemView.setOnClickListener { openPoster(p) }
+        }
+    }
+
+    // ---------------- الوقت والصلاة ----------------
     private fun recompute(now: Calendar) {
         times = PrayerRepo.timesFor(prefs, now)
         val tomorrow = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
         tomorrowFajr = PrayerRepo.timesFor(prefs, tomorrow)[Prayer.FAJR]
-        for (i in 0 until 6) {
-            prayerCards[i].findViewById<TextView>(R.id.pTime).text = Ui.fmtTime(times[i], prefs.use24h)
-        }
-        val y = now.get(Calendar.YEAR)
+        val yesterday = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        yesterdayIsha = PrayerRepo.timesFor(prefs, yesterday)[Prayer.ISHA]
         val m = now.get(Calendar.MONTH)
-        val d = now.get(Calendar.DAY_OF_MONTH)
-        dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
-        dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
+        dateText = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1] + " " + now.get(Calendar.DAY_OF_MONTH) + " " + Ui.MONTHS[m]
+        bindInfo()
+    }
 
-        highlighted = -2
+    private fun fmtLeft(ms: Long): String {
+        val mins = ((ms + 59_999) / 60_000).toInt()
+        return if (mins < 60) "$mins " + L.t("دقيقة", "min", "min")
+        else String.format(Locale.US, "%d", mins / 60) + L.t(" س ", " h ", " h ") + String.format(Locale.US, "%02d", mins % 60) + L.t(" د", " min", " min")
     }
 
     private fun tick() {
@@ -285,174 +528,19 @@ class MainActivity : Activity() {
             ampm.text = if (h < 12) L.t("ص", "AM", "AM") else L.t("م", "PM", "PM")
             ampm.visibility = View.VISIBLE
         }
-        seconds.text = String.format(Locale.US, ":%02d", now.get(Calendar.SECOND))
 
+        if (!prefs.showPrayer) return
         val ms = now.timeInMillis
         var idx = -1
         for (i in Prayer.FIVE) if (times[i] > ms) { idx = i; break }
         val target = if (idx >= 0) times[idx] else tomorrowFajr
+        var prev = yesterdayIsha
+        for (i in Prayer.FIVE) if (times[i] <= ms) prev = times[i]
         if (idx < 0) idx = Prayer.FAJR
-        nextName.text = Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h)
-        nextCountdown.text = Ui.fmtDuration(target - ms)
-        updateSleep()
-        if (now.get(Calendar.SECOND) % 2 == 0) updateNowPlaying()
-        if (idx != highlighted) highlight(idx)
-    }
-
-    private fun highlight(idx: Int) {
-        highlighted = idx
-        for (i in 0 until 6) {
-            val v = prayerCards[i]
-            val on = i == idx
-            v.setBackgroundResource(if (on) R.drawable.prayer_next_bg else R.drawable.chip_clear)
-            v.findViewById<TextView>(R.id.pName).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text2))
-            v.findViewById<TextView>(R.id.pTime).setTextColor(ContextCompat.getColor(this, if (on) R.color.ink else R.color.text))
-            v.animate().scaleX(if (on) 1.04f else 1f).scaleY(if (on) 1.04f else 1f).setDuration(250).start()
-        }
-    }
-
-    private fun updateSleep() {
-        val r = ma.noor.launcher.sleep.SleepTimer.remaining(this)
-        findViewById<TextView>(R.id.sleepTime).text =
-            if (r == 0L) L.t("متوقف", "Désactivée", "Off") else Ui.fmtDuration(r)
-    }
-
-    private fun pickSleep() {
-        val labels = ma.noor.launcher.sleep.SleepTimer.CHOICES.map { "$it " + L.t("دقيقة", "min", "min") } +
-            L.t("إلغاء المؤقّت", "Annuler la minuterie", "Cancel timer")
-        Ui.dialog(this).setTitle(L.t("مؤقّت النوم", "Minuterie de sommeil", "Sleep timer"))
-            .setItems(labels.toTypedArray()) { _, i ->
-                val ch = ma.noor.launcher.sleep.SleepTimer.CHOICES
-                if (i < ch.size) ma.noor.launcher.sleep.SleepTimer.start(this, ch[i])
-                else ma.noor.launcher.sleep.SleepTimer.cancel(this)
-                updateSleep()
-            }.show()
-    }
-
-    private fun updateNowPlaying() {
-        val P = ma.noor.launcher.media.Playing
-        val item = P.current(this)
-        npItem = item
-        if (item == null) {
-            val st = RadioState.station
-            npArt.setImageResource(R.drawable.ic_radio)
-            npArt.setPadding(8, 8, 8, 8)
-            when (RadioState.status) {
-                RadioState.Status.LOADING -> { npCaption.text = L.t("جارٍ التحميل…", "Chargement…", "Loading…"); npText.text = st?.name ?: ""; npSub.text = "" }
-                RadioState.Status.ERROR -> { npCaption.text = L.t("تعذّر التشغيل", "Échec", "Failed"); npText.text = st?.name ?: ""; npSub.text = RadioState.message }
-                else -> {
-                    val last = StationRepo.last(prefs)
-                    npCaption.text = L.t("آخر تشغيل", "Dernière écoute", "Last played")
-                    npText.text = last?.name ?: L.t("لا يوجد تشغيل حالياً", "Rien en lecture", "Nothing playing")
-                    npSub.text = last?.subtitle ?: ""
-                }
-            }
-            npSub.visibility = if (npSub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-            btnPlayStop.setImageResource(R.drawable.ic_play)
-            npKey = ""
-            npDialog?.let { if (it.isShowing) it.dismiss() }
-            return
-        }
-        val key = item.key
-        if (key != npKey) {
-            npKey = key
-            npArt.setPadding(0, 0, 0, 0)
-            npArt.setImageBitmap(item.art)
-            npCaption.text = (if (item.playing) L.t("يُشغَّل الآن", "En lecture", "Now playing") else L.t("متوقف مؤقتاً", "En pause", "Paused")) +
-                if (item.ours) "" else " • " + item.app
-            npText.text = item.title
-            npSub.text = item.sub
-            npSub.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
-            btnPlayStop.setImageResource(if (item.playing) R.drawable.ic_pause else R.drawable.ic_play)
-            bindMiniPlayer()
-        }
-    }
-
-    // ---------- المشغّل الصغير (نافذة) ----------
-    private var mpArt: ImageView? = null
-    private var mpTitle: TextView? = null
-    private var mpSub: TextView? = null
-    private var mpApp: TextView? = null
-    private var mpPlay: ImageView? = null
-
-    private fun openMiniPlayer() {
-        val item = npItem
-        if (item == null) {
-            val st = StationRepo.last(prefs)
-            if (st != null) RadioState.play(this, st) else startActivity(Intent(this, RadioActivity::class.java))
-            return
-        }
-        val dp = resources.displayMetrics.density
-        fun d(v: Int) = (v * dp).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-            layoutDirection = L.dir()
-            setPadding(d(26), d(22), d(26), d(20))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = d(20).toFloat(); setColor(0xF0141A1F.toInt()); setStroke(d(1), 0x33FFFFFF)
-            }
-        }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        val art = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, 12 * dp) }
-            }
-        }
-        top.addView(art, LinearLayout.LayoutParams(d(84), d(84)))
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), 0, 0, 0) }
-        val app = TextView(this).apply { textSize = 12f; setTextColor(0xFF7EDDB4.toInt()) }
-        val title = TextView(this).apply {
-            textSize = 20f; setTextColor(0xFFFFFFFF.toInt()); maxLines = 2; maxWidth = d(340)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        }
-        val sub = TextView(this).apply { textSize = 14f; setTextColor(0xCCFFFFFF.toInt()); maxLines = 1; maxWidth = d(340) }
-        texts.addView(app); texts.addView(title); texts.addView(sub)
-        top.addView(texts)
-        root.addView(top)
-
-        val btns = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, d(18), 0, 0)
-        }
-        fun btn(icon: Int, size: Int, action: () -> Unit): ImageView = ImageView(this).apply {
-            setImageResource(icon); setBackgroundResource(R.drawable.dock_bg)
-            isFocusable = true; isClickable = true
-            val pad = d(size / 4); setPadding(pad, pad, pad, pad)
-            setOnClickListener { action(); handler.postDelayed({ updateNowPlaying() }, 500) }
-            Ui.zoom(this, 1.12f)
-            btns.addView(this, LinearLayout.LayoutParams(d(size), d(size)).apply { marginStart = d(10); marginEnd = d(10) })
-        }
-        val P = ma.noor.launcher.media.Playing
-        btn(R.drawable.ic_prev, 50) { npItem?.let { P.prev(this, it) } }
-        val play = btn(R.drawable.ic_pause, 64) { npItem?.let { P.toggle(this, it) } }
-        btn(R.drawable.ic_next, 50) { npItem?.let { P.next(this, it) } }
-        btn(R.drawable.ic_stop, 50) { npItem?.let { P.stop(this, it) }; npDialog?.dismiss() }
-        root.addView(btns)
-
-        mpArt = art; mpTitle = title; mpSub = sub; mpApp = app; mpPlay = play
-        val dlg = android.app.Dialog(this)
-        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dlg.setContentView(root)
-        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
-        dlg.window?.setLayout(d(520), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-        dlg.setOnDismissListener { npDialog = null; mpArt = null }
-        npDialog = dlg
-        bindMiniPlayer()
-        dlg.show()
-        play.requestFocus()
-    }
-
-    private fun bindMiniPlayer() {
-        val item = npItem ?: return
-        mpArt?.setImageBitmap(item.art)
-        mpTitle?.text = item.title
-        mpSub?.text = item.sub
-        mpSub?.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
-        mpApp?.text = (if (item.playing) L.t("يُشغَّل الآن", "En lecture", "Now playing") else L.t("متوقف مؤقتاً", "En pause", "Paused")) + " • " + item.app
-        mpPlay?.setImageResource(if (item.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        nextName.text = Prayer.NAMES[idx]
+        nextTime.text = Ui.fmtTime(target, prefs.use24h)
+        nextCountdown.text = L.t("الصلاة القادمة • بعد ", "Prochaine prière • dans ", "Next prayer • in ") + fmtLeft(target - ms)
+        val span = (target - prev).coerceAtLeast(1)
+        prayerRing.progress = (ms - prev).toFloat() / span
     }
 }

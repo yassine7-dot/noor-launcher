@@ -17,6 +17,10 @@ class AppAdapter(
     /** وضع الاختيار: يعيد true إذا كان التطبيق معروضاً في الشاشة الرئيسية */
     private val checked: ((AppEntry) -> Boolean)? = null,
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
+    /** معالجة أزرار الريموت (وضع التحريك) */
+    var onKey: ((AppEntry, Int, android.view.KeyEvent) -> Boolean)? = null
+    /** التطبيق الذي يُحرَّك الآن */
+    var moving: String? = null
 
     var items: List<AppEntry> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
@@ -68,7 +72,11 @@ class AppAdapter(
         }
         h.itemView.setOnClickListener { onClick(e) }
         h.itemView.setOnLongClickListener { onMenu(e); true }
+        h.itemView.alpha = 1f
+        h.itemView.isActivated = moving == e.pkg
         h.itemView.setOnKeyListener { _, keyCode, event ->
+            val k = onKey
+            if (k != null && k(e, keyCode, event)) return@setOnKeyListener true
             if (keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_UP) { onMenu(e); true } else false
         }
     }

@@ -120,4 +120,34 @@ class Prefs(ctx: Context) {
     var lastQuranStation: String?
         get() = sp.getString("last_quran", null)
         set(v) = sp.edit().putString("last_quran", v).apply()
+
+    var showPrayer: Boolean
+        get() = sp.getBoolean("show_prayer", true)
+        set(v) = sp.edit().putBoolean("show_prayer", v).apply()
+
+    var showWatch: Boolean
+        get() = sp.getBoolean("show_watch", true)
+        set(v) = sp.edit().putBoolean("show_watch", v).apply()
+
+    /** لون الواجهة: داكن أو فاتح */
+    var themeDark: Boolean
+        get() = sp.getBoolean("theme_dark", false)
+        set(v) = sp.edit().putBoolean("theme_dark", v).apply()
+
+    /** مفتاح TMDB لبوسترات «شاهد الآن» */
+    var tmdbKey: String
+        get() = sp.getString("tmdb_key", "")!!
+        set(v) = sp.edit().putString("tmdb_key", v).apply()
+
+    var postersJson: String
+        get() = sp.getString("posters_json", "")!!
+        set(v) = sp.edit().putString("posters_json", v).apply()
+
+    var postersTime: Long
+        get() = sp.getLong("posters_time", 0)
+        set(v) = sp.edit().putLong("posters_time", v).apply()
+
+    var dockV2: Boolean
+        get() = sp.getBoolean("dock_v2", false)
+        set(v) = sp.edit().putBoolean("dock_v2", v).apply()
 }

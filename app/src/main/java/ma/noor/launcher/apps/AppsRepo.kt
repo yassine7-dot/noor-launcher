@@ -31,6 +31,22 @@ object AppsRepo {
         }
     }
 
+    const val QURAN = "noor.quran"
+    const val RADIO = "noor.radio"
+
+    /** القرآن الكريم والإذاعات كتطبيقات في الشريط */
+    fun specials(ctx: Context): List<AppEntry> {
+        fun e(id: String, label: String, cls: Class<*>, icon: Int) = AppEntry(
+            id, label,
+            Intent(ctx, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            androidx.core.content.ContextCompat.getDrawable(ctx, icon), null,
+        )
+        return listOf(
+            e(QURAN, ma.noor.launcher.L.t("القرآن الكريم", "Saint Coran", "Holy Quran"), ma.noor.launcher.QuranActivity::class.java, ma.noor.launcher.R.drawable.ic_book),
+            e(RADIO, ma.noor.launcher.L.t("الإذاعات", "Radios", "Radios"), ma.noor.launcher.RadioActivity::class.java, ma.noor.launcher.R.drawable.ic_radio),
+        )
+    }
+
     private fun load(ctx: Context): List<AppEntry> {
         val pm = ctx.packageManager
         val map = LinkedHashMap<String, AppEntry>()
@@ -50,6 +66,6 @@ object AppsRepo {
         }
         add(Intent.CATEGORY_LEANBACK_LAUNCHER)
         add(Intent.CATEGORY_LAUNCHER)
-        return map.values.sortedBy { it.label.lowercase() }
+        return specials(ctx) + map.values.sortedBy { it.label.lowercase() }
     }
 }
