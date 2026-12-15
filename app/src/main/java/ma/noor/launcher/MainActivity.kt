@@ -20,7 +20,6 @@ import ma.noor.launcher.apps.AppAdapter
 import ma.noor.launcher.apps.AppEntry
 import ma.noor.launcher.apps.AppsRepo
 import ma.noor.launcher.boot.AutoStart
-import ma.noor.launcher.prayer.Hijri
 import ma.noor.launcher.prayer.Prayer
 import ma.noor.launcher.prayer.PrayerRepo
 import ma.noor.launcher.radio.RadioState
@@ -34,14 +33,18 @@ class MainActivity : Activity() {
     private lateinit var seconds: TextView
     private lateinit var ampm: TextView
     private lateinit var dayName: TextView
-    private lateinit var dateHijri: TextView
     private lateinit var dateGreg: TextView
     private lateinit var btnCity: TextView
     private lateinit var nextName: TextView
     private lateinit var nextCountdown: TextView
     private lateinit var npText: TextView
     private lateinit var btnPlayStop: ImageView
-    private lateinit var liveBadge: TextView
+    private lateinit var npSub: TextView
+    private lateinit var npCaption: TextView
+    private lateinit var npArt: ImageView
+    private var npItem: ma.noor.launcher.media.Playing.Item? = null
+    private var npKey = ""
+    private var npDialog: android.app.Dialog? = null
     private lateinit var appsAdapter: AppAdapter
 
     private val prayerCards = ArrayList<View>()
@@ -69,14 +72,21 @@ class MainActivity : Activity() {
         seconds = findViewById(R.id.seconds)
         ampm = findViewById(R.id.ampm)
         dayName = findViewById(R.id.dayName)
-        dateHijri = findViewById(R.id.dateHijri)
         dateGreg = findViewById(R.id.dateGreg)
         btnCity = findViewById(R.id.btnCity)
         nextName = findViewById(R.id.nextName)
         nextCountdown = findViewById(R.id.nextCountdown)
         npText = findViewById(R.id.npText)
         btnPlayStop = findViewById(R.id.btnPlayStop)
-        liveBadge = findViewById(R.id.liveBadge)
+        npSub = findViewById(R.id.npSub)
+        npCaption = findViewById(R.id.npCaption)
+        npArt = findViewById(R.id.npArt)
+        npArt.clipToOutline = true
+        npArt.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                o.setRoundRect(0, 0, v.width, v.height, 8 * resources.displayMetrics.density)
+            }
+        }
 
         val navHome = findViewById<View>(R.id.navHome)
         val navRadio = findViewById<View>(R.id.navRadio)
@@ -98,17 +108,21 @@ class MainActivity : Activity() {
         val btnRadios = findViewById<View>(R.id.btnRadios)
         listOf(btnCity, btnSettings, btnPlayStop).forEach { Ui.zoom(it, 1.1f) }
         val btnSleep = findViewById<View>(R.id.btnSleep)
-        listOf(btnQuran, btnRadios, btnSleep).forEach { Ui.zoom(it, 1.06f) }
+        val npTile = findViewById<View>(R.id.npTile)
+        listOf(btnQuran, btnRadios, btnSleep, npTile).forEach { Ui.zoom(it, 1.06f) }
+        npTile.setOnClickListener { openMiniPlayer() }
         findViewById<TextView>(R.id.sleepLabel).text = L.t("مؤقّت النوم", "Minuterie", "Sleep timer")
         btnSleep.setOnClickListener { pickSleep() }
         btnSleep.setOnLongClickListener { ma.noor.launcher.sleep.SleepTimer.cancel(this); updateSleep(); true }
 
         btnCity.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        btnQuran.setOnClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)) }
-        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java)) }
+        btnQuran.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 0)) }
+        btnQuran.setOnLongClickListener { RadioState.play(this, StationRepo.defaultQuran(prefs)); true }
+        btnRadios.setOnClickListener { startActivity(Intent(this, RadioActivity::class.java).putExtra("tab", 1)) }
         btnPlayStop.setOnClickListener {
-            if (RadioState.isActive) RadioState.stop(this)
+            val it0 = npItem
+            if (it0 != null) { ma.noor.launcher.media.Playing.toggle(this, it0); handler.postDelayed({ updateNowPlaying() }, 400) }
             else {
                 val st = StationRepo.last(prefs)
                 if (st != null) RadioState.play(this, st)
@@ -203,12 +217,12 @@ class MainActivity : Activity() {
     }
 
     private fun bindWeather(w: Weather.Now?) {
-        val box = findViewById<View>(R.id.weatherBox)
-        if (w == null) { box.visibility = View.GONE; return }
-        box.visibility = View.VISIBLE
+        val vis = if (w == null) View.GONE else View.VISIBLE
+        listOf(R.id.weatherIcon, R.id.weatherTemp, R.id.weatherInfo, R.id.weatherSep).forEach { findViewById<View>(it).visibility = vis }
+        if (w == null) return
         findViewById<ImageView>(R.id.weatherIcon).setImageResource(Weather.icon(w))
         findViewById<TextView>(R.id.weatherTemp).text = "${w.temp}°"
-        findViewById<TextView>(R.id.weatherInfo).text = Weather.label(w.code) + "  •  ${w.max}° / ${w.min}°"
+        findViewById<TextView>(R.id.weatherInfo).text = Weather.label(w.code) + "  ${w.max}° / ${w.min}°"
     }
 
     private fun resetIdle() {
@@ -250,8 +264,6 @@ class MainActivity : Activity() {
         val y = now.get(Calendar.YEAR)
         val m = now.get(Calendar.MONTH)
         val d = now.get(Calendar.DAY_OF_MONTH)
-        val h = Hijri.fromGregorian(y, m + 1, d, prefs.hijriAdjust)
-        dateHijri.text = "${h[2]} ${Hijri.MONTHS[(h[1] - 1).coerceIn(0, 11)]} ${h[0]} " + L.t("هـ", "H", "AH")
         dateGreg.text = "$d ${Ui.MONTHS[m]} $y"
         dayName.text = Ui.DAYS[now.get(Calendar.DAY_OF_WEEK) - 1]
 
@@ -283,6 +295,7 @@ class MainActivity : Activity() {
         nextName.text = Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h)
         nextCountdown.text = Ui.fmtDuration(target - ms)
         updateSleep()
+        if (now.get(Calendar.SECOND) % 2 == 0) updateNowPlaying()
         if (idx != highlighted) highlight(idx)
     }
 
@@ -317,14 +330,129 @@ class MainActivity : Activity() {
     }
 
     private fun updateNowPlaying() {
-        val st = RadioState.station
-        npText.text = when (RadioState.status) {
-            RadioState.Status.IDLE -> StationRepo.last(prefs)?.let { L.t("آخر إذاعة: ", "Dernière radio : ", "Last radio: ") + it.name } ?: "لا يوجد تشغيل حالياً"
-            RadioState.Status.LOADING -> L.t("جارٍ التحميل: ", "Chargement : ", "Loading: ") + (st?.name ?: "")
-            RadioState.Status.PLAYING -> st?.name ?: ""
-            RadioState.Status.ERROR -> RadioState.message
+        val P = ma.noor.launcher.media.Playing
+        val item = P.current(this)
+        npItem = item
+        if (item == null) {
+            val st = RadioState.station
+            npArt.setImageResource(R.drawable.ic_radio)
+            npArt.setPadding(8, 8, 8, 8)
+            when (RadioState.status) {
+                RadioState.Status.LOADING -> { npCaption.text = L.t("جارٍ التحميل…", "Chargement…", "Loading…"); npText.text = st?.name ?: ""; npSub.text = "" }
+                RadioState.Status.ERROR -> { npCaption.text = L.t("تعذّر التشغيل", "Échec", "Failed"); npText.text = st?.name ?: ""; npSub.text = RadioState.message }
+                else -> {
+                    val last = StationRepo.last(prefs)
+                    npCaption.text = L.t("آخر تشغيل", "Dernière écoute", "Last played")
+                    npText.text = last?.name ?: L.t("لا يوجد تشغيل حالياً", "Rien en lecture", "Nothing playing")
+                    npSub.text = last?.subtitle ?: ""
+                }
+            }
+            npSub.visibility = if (npSub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            btnPlayStop.setImageResource(R.drawable.ic_play)
+            npKey = ""
+            npDialog?.let { if (it.isShowing) it.dismiss() }
+            return
         }
-        btnPlayStop.setImageResource(if (RadioState.isActive) R.drawable.ic_stop else R.drawable.ic_play)
-        liveBadge.visibility = if (RadioState.status == RadioState.Status.PLAYING) View.VISIBLE else View.GONE
+        val key = item.key
+        if (key != npKey) {
+            npKey = key
+            npArt.setPadding(0, 0, 0, 0)
+            npArt.setImageBitmap(item.art)
+            npCaption.text = (if (item.playing) L.t("يُشغَّل الآن", "En lecture", "Now playing") else L.t("متوقف مؤقتاً", "En pause", "Paused")) +
+                if (item.ours) "" else " • " + item.app
+            npText.text = item.title
+            npSub.text = item.sub
+            npSub.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
+            btnPlayStop.setImageResource(if (item.playing) R.drawable.ic_pause else R.drawable.ic_play)
+            bindMiniPlayer()
+        }
+    }
+
+    // ---------- المشغّل الصغير (نافذة) ----------
+    private var mpArt: ImageView? = null
+    private var mpTitle: TextView? = null
+    private var mpSub: TextView? = null
+    private var mpApp: TextView? = null
+    private var mpPlay: ImageView? = null
+
+    private fun openMiniPlayer() {
+        val item = npItem
+        if (item == null) {
+            val st = StationRepo.last(prefs)
+            if (st != null) RadioState.play(this, st) else startActivity(Intent(this, RadioActivity::class.java))
+            return
+        }
+        val dp = resources.displayMetrics.density
+        fun d(v: Int) = (v * dp).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            layoutDirection = L.dir()
+            setPadding(d(26), d(22), d(26), d(20))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = d(20).toFloat(); setColor(0xF0141A1F.toInt()); setStroke(d(1), 0x33FFFFFF)
+            }
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, 12 * dp) }
+            }
+        }
+        top.addView(art, LinearLayout.LayoutParams(d(84), d(84)))
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), 0, 0, 0) }
+        val app = TextView(this).apply { textSize = 12f; setTextColor(0xFF7EDDB4.toInt()) }
+        val title = TextView(this).apply {
+            textSize = 20f; setTextColor(0xFFFFFFFF.toInt()); maxLines = 2; maxWidth = d(340)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        val sub = TextView(this).apply { textSize = 14f; setTextColor(0xCCFFFFFF.toInt()); maxLines = 1; maxWidth = d(340) }
+        texts.addView(app); texts.addView(title); texts.addView(sub)
+        top.addView(texts)
+        root.addView(top)
+
+        val btns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(0, d(18), 0, 0)
+        }
+        fun btn(icon: Int, size: Int, action: () -> Unit): ImageView = ImageView(this).apply {
+            setImageResource(icon); setBackgroundResource(R.drawable.dock_bg)
+            isFocusable = true; isClickable = true
+            val pad = d(size / 4); setPadding(pad, pad, pad, pad)
+            setOnClickListener { action(); handler.postDelayed({ updateNowPlaying() }, 500) }
+            Ui.zoom(this, 1.12f)
+            btns.addView(this, LinearLayout.LayoutParams(d(size), d(size)).apply { marginStart = d(10); marginEnd = d(10) })
+        }
+        val P = ma.noor.launcher.media.Playing
+        btn(R.drawable.ic_prev, 50) { npItem?.let { P.prev(this, it) } }
+        val play = btn(R.drawable.ic_pause, 64) { npItem?.let { P.toggle(this, it) } }
+        btn(R.drawable.ic_next, 50) { npItem?.let { P.next(this, it) } }
+        btn(R.drawable.ic_stop, 50) { npItem?.let { P.stop(this, it) }; npDialog?.dismiss() }
+        root.addView(btns)
+
+        mpArt = art; mpTitle = title; mpSub = sub; mpApp = app; mpPlay = play
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dlg.setContentView(root)
+        dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+        dlg.window?.setLayout(d(520), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        dlg.setOnDismissListener { npDialog = null; mpArt = null }
+        npDialog = dlg
+        bindMiniPlayer()
+        dlg.show()
+        play.requestFocus()
+    }
+
+    private fun bindMiniPlayer() {
+        val item = npItem ?: return
+        mpArt?.setImageBitmap(item.art)
+        mpTitle?.text = item.title
+        mpSub?.text = item.sub
+        mpSub?.visibility = if (item.sub.isBlank()) View.GONE else View.VISIBLE
+        mpApp?.text = (if (item.playing) L.t("يُشغَّل الآن", "En lecture", "Now playing") else L.t("متوقف مؤقتاً", "En pause", "Paused")) + " • " + item.app
+        mpPlay?.setImageResource(if (item.playing) R.drawable.ic_pause else R.drawable.ic_play)
     }
 }

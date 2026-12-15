@@ -36,6 +36,9 @@ class RadioService : Service() {
     companion object {
         const val ACTION_PLAY = "ma.noor.launcher.PLAY"
         const val ACTION_STOP = "ma.noor.launcher.STOP"
+        const val ACTION_TOGGLE = "ma.noor.launcher.TOGGLE"
+        const val ACTION_NEXT = "ma.noor.launcher.NEXT"
+        const val ACTION_PREV = "ma.noor.launcher.PREV"
         private const val CHANNEL = "radio"
         private const val NOTIF_ID = 7
     }
@@ -49,6 +52,12 @@ class RadioService : Service() {
     private var candidateIndex = 0
     private var searched = false
     private var token = 0
+
+    // وضع الأحزاب (قائمة سور متتالية)
+    private var hizbReciter: String? = null
+    private var hizbNow = 1
+    private var baseIndex = 0
+    private var pendingFraction = -1f
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -73,17 +82,36 @@ class RadioService : Service() {
                 val st = current ?: return
                 if (isPlaying) {
                     RadioState.set(st, RadioState.Status.PLAYING)
-                    notifyFg(st.name, L.t("يُذاع الآن", "En direct", "Now playing"))
+                    notifyFg(st.name, RadioState.detail.ifBlank { L.t("يُذاع الآن", "En direct", "Now playing") })
+                } else if (!player.playWhenReady) {
+                    RadioState.set(st, RadioState.Status.PAUSED)
                 }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 val st = current ?: return
-                if (state == Player.STATE_BUFFERING) RadioState.set(st, RadioState.Status.LOADING)
-                if (state == Player.STATE_ENDED) tryNext() // بث انقطع → إعادة المحاولة
+                if (state == Player.STATE_BUFFERING && player.playWhenReady) RadioState.set(st, RadioState.Status.LOADING)
+                if (state == Player.STATE_READY && pendingFraction > 0f && player.duration > 0) {
+                    val f = pendingFraction; pendingFraction = -1f
+                    player.seekTo(player.currentMediaItemIndex, (player.duration * f).toLong())
+                }
+                if (state == Player.STATE_ENDED) {
+                    if (hizbReciter != null) stopAll() // انتهى المصحف
+                    else tryNext() // بث انقطع → إعادة المحاولة
+                }
             }
 
-            override fun onPlayerError(error: PlaybackException) { tryNext() }
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                if (hizbReciter == null || item == null) return
+                val surah = item.mediaId.toIntOrNull() ?: return
+                val h = ma.noor.launcher.quran.Quran.hizbOfSurah(surah)
+                if (h > hizbNow) hizbNow = h
+                updateHizbState(surah)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (hizbReciter != null) hizbError() else tryNext()
+            }
         })
     }
 
@@ -96,6 +124,12 @@ class RadioService : Service() {
                 play(st)
             }
             ACTION_STOP -> stopAll()
+            ACTION_TOGGLE -> if (current != null) {
+                player.playWhenReady = !player.playWhenReady
+                if (!player.playWhenReady) current?.let { RadioState.set(it, RadioState.Status.PAUSED) }
+            }
+            ACTION_NEXT -> hizbReciter?.let { startHizb(it, if (hizbNow >= 60) 1 else hizbNow + 1, 0) }
+            ACTION_PREV -> hizbReciter?.let { startHizb(it, if (hizbNow <= 1) 60 else hizbNow - 1, 0) }
             else -> stopAll()
         }
         return START_NOT_STICKY
@@ -103,6 +137,9 @@ class RadioService : Service() {
 
     private fun play(st: Station) {
         token++
+        hizbReciter = null
+        val hz = ma.noor.launcher.quran.Quran.parse(st.url)
+        if (hz != null) { startHizb(hz.first, hz.second, 0); return }
         current = st
         searched = false
         candidates = ArrayList(listOfNotNull(prefs.resolvedUrl(st.id), st.url).distinct())
@@ -138,6 +175,53 @@ class RadioService : Service() {
         fail(st)
     }
 
+    /** تشغيل المصحف ابتداءً من بداية الحزب h ثم المتابعة سورةً بعد سورة */
+    private fun startHizb(reciterId: String, h: Int, base: Int) {
+        val Q = ma.noor.launcher.quran.Quran
+        val r = Q.reciter(reciterId)
+        token++
+        hizbReciter = r.id
+        hizbNow = h
+        baseIndex = base
+        val st = Q.station(r.id, h)
+        current = st
+        prefs.lastStation = st.toJson().toString()
+        prefs.lastQuranStation = st.toJson().toString()
+        val first = Q.HIZB[h - 1].first
+        val items = (first..114).map { s ->
+            MediaItem.Builder().setUri(Q.url(r.bases[base], s)).setMediaId(s.toString()).build()
+        }
+        pendingFraction = Q.startFraction(h)
+        RadioState.set(st, RadioState.Status.LOADING)
+        updateHizbState(first)
+        player.stop()
+        player.setMediaItems(items)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    private fun updateHizbState(surah: Int) {
+        val Q = ma.noor.launcher.quran.Quran
+        val r = Q.reciter(hizbReciter ?: return)
+        RadioState.detail = L.t("سورة ", "Sourate ", "Surah ") + Q.SURAH[(surah - 1).coerceIn(0, 113)]
+        val st = Q.station(r.id, hizbNow)
+        current = st
+        prefs.lastStation = st.toJson().toString()
+        RadioState.set(st, if (player.isPlaying) RadioState.Status.PLAYING else RadioState.Status.LOADING)
+        if (player.isPlaying) notifyFg(st.name, RadioState.detail)
+    }
+
+    private fun hizbError() {
+        val Q = ma.noor.launcher.quran.Quran
+        val id = hizbReciter ?: return
+        val r = Q.reciter(id)
+        if (baseIndex + 1 < r.bases.size) startHizb(id, hizbNow, baseIndex + 1)
+        else {
+            hizbReciter = null
+            current?.let { fail(it) }
+        }
+    }
+
     private fun startUrl(url: String) {
         player.stop()
         player.setMediaItem(MediaItem.fromUri(url))
@@ -157,6 +241,7 @@ class RadioService : Service() {
     private fun stopAll() {
         token++
         current = null
+        hizbReciter = null
         player.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()

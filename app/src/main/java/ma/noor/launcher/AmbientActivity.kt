@@ -55,18 +55,20 @@ class AmbientActivity : Activity() {
     /** تحديث بطاقة الأغنية كل 3 ثوانٍ */
     private val musicTick = object : Runnable {
         override fun run() {
-            val t = ma.noor.launcher.media.NowPlaying.current(this@AmbientActivity)
+            val t = ma.noor.launcher.media.Playing.current(this@AmbientActivity)
             if (t == null) {
                 if (musicCard.visibility == View.VISIBLE) musicCard.animate().alpha(0f).setDuration(600).withEndAction { musicCard.visibility = View.GONE }.start()
                 lastTrack = ""
             } else {
-                val key = t.title + "|" + t.artist
+                // القرآن: اسم القارئ وصورته فقط
+                val sub = if (t.isQuran) "" else t.sub
+                val key = t.title + "|" + sub + "|" + t.ours
                 if (key != lastTrack) {
                     lastTrack = key
                     musicApp.text = "● " + t.app
                     musicTitle.text = t.title
-                    musicArtist.text = t.artist
-                    musicArtist.visibility = if (t.artist.isBlank()) View.GONE else View.VISIBLE
+                    musicArtist.text = sub
+                    musicArtist.visibility = if (sub.isBlank()) View.GONE else View.VISIBLE
                     if (t.art != null) { musicArt.setImageBitmap(t.art); musicArt.visibility = View.VISIBLE } else musicArt.visibility = View.GONE
                     musicCard.alpha = 0f; musicCard.visibility = View.VISIBLE
                     musicCard.animate().alpha(1f).setDuration(800).start()
@@ -204,7 +206,7 @@ class AmbientActivity : Activity() {
 
     private fun updateRadio() {
         val st = RadioState.station
-        radio.text = if (RadioState.isActive && st != null) "♪  " + st.name else ""
+        radio.text = "" // يظهر الآن في بطاقة التشغيل
         radio.visibility = if (radio.text.isEmpty()) View.GONE else View.VISIBLE
     }
 

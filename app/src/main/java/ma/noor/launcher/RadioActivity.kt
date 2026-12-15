@@ -23,7 +23,9 @@ import ma.noor.launcher.radio.StationRepo
 import java.util.concurrent.Executors
 
 class RadioActivity : Activity() {
-    private val tabNames = listOf(L.t("القرآن الكريم", "Saint Coran", "Holy Quran"), L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("كل إذاعات المغرب", "Toutes les radios du Maroc", "All Moroccan radios"), L.t("قرآن من العالم", "Coran du monde", "Quran worldwide"), L.t("إذاعاتي", "Mes radios", "My radios"))
+    private val reciters = ma.noor.launcher.quran.Quran.RECITERS
+    private val tabNames = listOf(L.t("القرآن الكريم", "Saint Coran", "Holy Quran")) +
+        reciters.map { it.name + L.t(" • 60 حزباً", " • 60 hizb", " • 60 hizb") } + listOf(L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("كل إذاعات المغرب", "Toutes les radios du Maroc", "All Moroccan radios"), L.t("قرآن من العالم", "Coran du monde", "Quran worldwide"), L.t("إذاعاتي", "Mes radios", "My radios"))
     private val tabViews = ArrayList<TextView>()
     private var currentTab = -1
     private var loadToken = 0
@@ -77,8 +79,9 @@ class RadioActivity : Activity() {
         Ui.zoom(btnStop)
         btnStop.setOnClickListener { RadioState.stop(this) }
 
-        selectTab(0)
-        tabViews[0].requestFocus()
+        val start = intent.getIntExtra("tab", 0).let { if (it == 1) reciters.size + 1 else it }.coerceIn(0, tabViews.size - 1)
+        selectTab(start)
+        tabViews[start].requestFocus()
     }
 
     override fun onResume() {
@@ -105,10 +108,11 @@ class RadioActivity : Activity() {
         loadToken++
         when (i) {
             0 -> show(StationRepo.QURAN)
-            1 -> show(StationRepo.MOROCCO)
-            2 -> loadOnline({ StationRepo.onlineMorocco }, { RadioBrowser.morocco().also { l -> StationRepo.onlineMorocco = l.ifEmpty { null } } })
-            3 -> loadOnline({ StationRepo.onlineQuran }, { RadioBrowser.quran().also { l -> StationRepo.onlineQuran = l.ifEmpty { null } } })
-            4 -> show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
+            in 1..reciters.size -> show((1..60).map { ma.noor.launcher.quran.Quran.listItem(reciters[i - 1].id, it) })
+            reciters.size + 1 -> show(StationRepo.MOROCCO)
+            reciters.size + 2 -> loadOnline({ StationRepo.onlineMorocco }, { RadioBrowser.morocco().also { l -> StationRepo.onlineMorocco = l.ifEmpty { null } } })
+            reciters.size + 3 -> loadOnline({ StationRepo.onlineQuran }, { RadioBrowser.quran().also { l -> StationRepo.onlineQuran = l.ifEmpty { null } } })
+            reciters.size + 4 -> show(listOf(StationRepo.ADD_ITEM) + StationRepo.custom(prefs))
         }
     }
 
@@ -176,7 +180,8 @@ class RadioActivity : Activity() {
         npText.text = when (RadioState.status) {
             RadioState.Status.IDLE -> L.t("لا يوجد تشغيل حالياً — اختر إذاعة", "Rien en lecture — choisissez une radio", "Nothing playing — choose a radio")
             RadioState.Status.LOADING -> L.t("جارٍ التحميل: ", "Chargement : ", "Loading: ") + (st?.name ?: "") + "  " + RadioState.message
-            RadioState.Status.PLAYING -> st?.name ?: ""
+            RadioState.Status.PLAYING -> (st?.name ?: "") + RadioState.detail.let { if (it.isBlank()) "" else "  •  $it" }
+            RadioState.Status.PAUSED -> L.t("متوقف مؤقتاً: ", "En pause : ", "Paused: ") + (st?.name ?: "")
             RadioState.Status.ERROR -> RadioState.message
         }
         liveBadge.visibility = if (RadioState.status == RadioState.Status.PLAYING) View.VISIBLE else View.GONE
