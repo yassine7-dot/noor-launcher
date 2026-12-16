@@ -50,6 +50,11 @@ class MainActivity : Activity() {
     private lateinit var quickRow: LinearLayout
     private lateinit var appsRow: RecyclerView
     private lateinit var moveHint: TextView
+    private lateinit var page: android.widget.ScrollView
+    private lateinit var tabHome: TextView
+    private lateinit var tabApps: TextView
+    private lateinit var tabSettings: TextView
+    private lateinit var hero: LinearLayout
     private lateinit var appsAdapter: DockAdapter
     private val watchAdapter = WatchAdapter()
 
@@ -93,35 +98,46 @@ class MainActivity : Activity() {
         appsRow = findViewById(R.id.appsRow)
         moveHint = findViewById(R.id.moveHint)
 
-        // الاتجاه داخل البطاقات حسب اللغة (الشريط العلوي ثابت: الساعة يساراً)
-        listOf<View>(prayerPill, findViewById<View>(R.id.infoLine), watchBox, quickPanel, findViewById<View>(R.id.dock)).forEach { it.layoutDirection = L.dir() }
+        page = findViewById(R.id.page)
+        hero = findViewById(R.id.hero)
+        tabHome = findViewById(R.id.tabHome)
+        tabApps = findViewById(R.id.tabApps)
+        tabSettings = findViewById(R.id.tabSettings)
+        listOf<View>(findViewById<View>(R.id.topBar), page, quickPanel).forEach { it.layoutDirection = L.dir() }
 
         findViewById<TextView>(R.id.watchTitle).text = L.t("شاهد الآن", "À regarder", "Watch now")
         findViewById<TextView>(R.id.quickTitle).text = L.t("الإعدادات السريعة", "Paramètres rapides", "Quick settings")
 
-        // أيقونات الشريط
-        val dkHome = findViewById<View>(R.id.dkHome)
-        val dkSettings = findViewById<View>(R.id.dkSettings)
-        val dkApps = findViewById<View>(R.id.dkApps)
-        val dkMenu = findViewById<View>(R.id.dkMenu)
-        dkHome.isSelected = true
-        dkHome.setOnClickListener { hideQuick(); appsRow.getChildAt(0)?.requestFocus() }
-        dkSettings.setOnClickListener { togglePanel(Panel.QUICK) }
-        dkApps.setOnClickListener { togglePanel(Panel.APPS) }
-        dkMenu.setOnClickListener { togglePanel(Panel.MENU) }
-        listOf(dkHome, dkSettings, dkApps, dkMenu).forEach { Ui.zoom(it, 1.12f) }
-        dkHome.contentDescription = L.t("الرئيسية", "Accueil", "Home")
-        dkSettings.contentDescription = L.t("الإعدادات", "Paramètres", "Settings")
-        dkApps.contentDescription = L.t("كل التطبيقات", "Toutes les applis", "All apps")
-        dkMenu.contentDescription = L.t("القائمة", "Menu", "Menu")
+        // الألسنة: لك • التطبيقات • الإعدادات
+        tabHome.text = L.t("لك", "Pour vous", "For you")
+        tabApps.text = L.t("التطبيقات", "Applications", "Apps")
+        tabSettings.text = L.t("الإعدادات", "Paramètres", "Settings")
+        tabHome.isSelected = true
+        tabHome.setOnClickListener { hideQuick(); page.smoothScrollTo(0, 0); findViewById<View>(R.id.heroPrimary).requestFocus() }
+        tabApps.setOnClickListener { togglePanel(Panel.APPS) }
+        tabSettings.setOnClickListener { togglePanel(Panel.QUICK) }
+
+        // المحتوى البارز
+        findViewById<View>(R.id.heroPrimary).setOnClickListener { feature?.onPrimary?.invoke() }
+        findViewById<View>(R.id.heroSecondary).setOnClickListener { feature?.onSecondary?.invoke() }
+        findViewById<ImageView>(R.id.heroAvatar).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33FFFFFF) }
+            clipToOutline = true
+        }
+        val heroFocus = View.OnFocusChangeListener { v, f ->
+            v.animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setDuration(140).start()
+            if (f) page.smoothScrollTo(0, 0)
+        }
+        findViewById<View>(R.id.heroPrimary).onFocusChangeListener = heroFocus
+        findViewById<View>(R.id.heroSecondary).onFocusChangeListener = heroFocus
 
         // شريط التطبيقات
         appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         appsRow.itemAnimator = null
         appsAdapter = DockAdapter({ e -> if (appsAdapter.moving == null) { hideQuick(); Ui.launch(this, e) } else endMove() }, { appMenu(it) }, { AppsActivity.pick(this) })
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
+        appsAdapter.wide = true; appsAdapter.showAdd = true
         appsRow.adapter = appsAdapter
-        (findViewById<View>(R.id.dock) as ViewGroup).clipChildren = false
         (findViewById<View>(R.id.root) as ViewGroup).clipChildren = false
         showApps(AppsRepo.cache)
 
@@ -187,6 +203,9 @@ class MainActivity : Activity() {
         if (quickPanel.visibility == View.VISIBLE) buildQuick()
         AdhanScheduler.schedule(this)
         ma.noor.launcher.update.Updater.autoCheck(this)
+        ma.noor.launcher.radio.RadioState.addListener(radioListener)
+        showFeature(featureIdx)
+        handler.removeCallbacks(rotate); handler.postDelayed(rotate, ROTATE_MS)
     }
 
     private val idle = Runnable {
@@ -208,8 +227,7 @@ class MainActivity : Activity() {
             parts += "${w.temp}°"
         } else weatherIcon.visibility = View.GONE
         parts += L.city(prefs.cityName)
-        if (dateText.isNotEmpty()) parts += dateText
-        infoText.text = parts.joinToString(" • ")
+        infoText.text = parts.joinToString(" ")
     }
 
     private fun resetIdle() {
@@ -227,6 +245,8 @@ class MainActivity : Activity() {
         handler.removeCallbacks(idle)
         handler.removeCallbacks(weatherTick)
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(rotate)
+        ma.noor.launcher.radio.RadioState.removeListener(radioListener)
         if (appsAdapter.moving != null) endMove()
         super.onPause()
     }
@@ -235,29 +255,22 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (appsAdapter.moving != null) { endMove(); return }
         if (quickPanel.visibility == View.VISIBLE) {
-            val id = when (panel) { Panel.APPS -> R.id.dkApps; Panel.QUICK -> R.id.dkSettings; else -> R.id.dkMenu }
-            hideQuick(); findViewById<View>(id).requestFocus()
+            val t = if (panel == Panel.APPS) tabApps else tabSettings
+            hideQuick(); t.requestFocus()
         }
     }
 
-    /** لون الواجهة (فاتح/داكن) على الشريط السفلي واللوح */
+    /** الخلفية (نهار/ليل) والتظليل حسب لون الواجهة واتجاه اللغة */
     private fun applyTheme() {
         val dark = prefs.themeDark
-        findViewById<View>(R.id.dock).background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            if (dark) intArrayOf(0xF20F1A24.toInt(), 0xF20A1118.toInt()) else intArrayOf(0xEBEEF1F5.toInt(), 0xE6E2E7ED.toInt()))
-        val iconTint = android.content.res.ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_selected), intArrayOf()),
-            intArrayOf(if (dark) 0xFF0B1420.toInt() else 0xFFFFFFFF.toInt(), if (dark) 0xFF5FE3A6.toInt() else 0xFF1E7BD8.toInt(), if (dark) 0xE6FFFFFF.toInt() else 0xFF3A4250.toInt()))
-        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { id ->
-            val iv = findViewById<ImageView>(id)
-            iv.imageTintList = iconTint
-            val sl = android.graphics.drawable.StateListDrawable()
-            sl.addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dark) 0xFFFFFFFF.toInt() else 0xFF1E7BD8.toInt()) })
-            sl.addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dark) 0x26FFFFFF else 0x1A1E7BD8) })
-            sl.addState(intArrayOf(), android.graphics.drawable.ColorDrawable(0))
-            iv.background = sl
-        }
-        findViewById<View>(R.id.dockDivider).setBackgroundColor(if (dark) 0x2AFFFFFF else 0x331B2330)
+        findViewById<ImageView>(R.id.scene).setImageResource(if (dark) R.drawable.scene_night else R.drawable.scene_day)
+        val rtl = L.dir() == View.LAYOUT_DIRECTION_RTL
+        findViewById<View>(R.id.scrimSide).background = GradientDrawable(
+            if (rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(if (dark) 0x99080712.toInt() else 0x8C0B1A33.toInt(), if (dark) 0x40080712 else 0x330B1A33, 0x00000000, 0x00000000))
+        findViewById<View>(R.id.scrimBottom).background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (dark) intArrayOf(0x80080712.toInt(), 0x00080712, 0x00080712, 0xE6080712.toInt(), 0xFF080712.toInt())
+            else intArrayOf(0x660B1A33, 0x000B1A33, 0x000B1A33, 0xCC0B1A33.toInt(), 0xF20B1A33.toInt()))
         if (appsAdapter.dark != dark) { appsAdapter.dark = dark; appsAdapter.notifyDataSetChanged() }
     }
 
@@ -272,6 +285,7 @@ class MainActivity : Activity() {
         val favs = prefs.favorites
         val list = if (favs.isEmpty()) all.take(10) else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }
         appsAdapter.items = list
+        findViewById<TextView>(R.id.appsTitle).text = L.t("تطبيقاتك", "Vos applis", "Your apps") + "  ·  " + list.size
     }
 
     private fun appMenu(e: AppEntry) {
@@ -378,9 +392,9 @@ class MainActivity : Activity() {
         panel = p
         buildPanel()
         quickPanel.visibility = View.VISIBLE
-        watchBox.visibility = View.GONE
-        val sel = when (p) { Panel.QUICK -> R.id.dkSettings; Panel.APPS -> R.id.dkApps; else -> R.id.dkMenu }
-        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { findViewById<View>(it).isSelected = it == sel }
+        tabHome.isSelected = false
+        tabApps.isSelected = p == Panel.APPS
+        tabSettings.isSelected = p != Panel.APPS
         if (p == Panel.APPS) findViewById<RecyclerView>(R.id.panelGrid).post { findViewById<RecyclerView>(R.id.panelGrid).getChildAt(0)?.requestFocus() }
         else quickRow.post { quickRow.getChildAt(0)?.requestFocus() }
     }
@@ -391,7 +405,7 @@ class MainActivity : Activity() {
         if (quickPanel.visibility != View.VISIBLE) return
         quickPanel.visibility = View.GONE
         panel = null
-        listOf(R.id.dkHome, R.id.dkSettings, R.id.dkApps, R.id.dkMenu).forEach { findViewById<View>(it).isSelected = it == R.id.dkHome }
+        tabHome.isSelected = true; tabApps.isSelected = false; tabSettings.isSelected = false
         updateWatchVisibility()
     }
 
@@ -407,7 +421,7 @@ class MainActivity : Activity() {
         title.setTextColor(ink)
         val grid = findViewById<RecyclerView>(R.id.panelGrid)
         val lp = quickPanel.layoutParams
-        lp.height = dp(if (p == Panel.APPS) 330 else 150)
+        lp.height = dp(if (p == Panel.APPS) 340 else 170)
         quickPanel.layoutParams = lp
         if (p == Panel.APPS) {
             title.text = L.t("التطبيقات", "Applications", "Apps")
@@ -438,6 +452,8 @@ class MainActivity : Activity() {
                     Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
                     Triple(R.drawable.qs_tv, L.t("إعدادات الجهاز", "Paramètres TV", "Device settings"), false) to { st(Settings.ACTION_SETTINGS) },
                     Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { showPanel(Panel.SLEEP) },
+                    Triple(R.drawable.qs_ambient, L.t("الشاشة الهادئة", "Écran ambiant", "Ambient"), false) to { hideQuick(); startActivity(Intent(this, AmbientActivity::class.java)) },
+                    Triple(R.drawable.qs_wallpaper, L.t("الخلفية", "Fond d'écran", "Wallpaper"), false) to { hideQuick(); startActivity(Intent(this, WallpaperPickerActivity::class.java)) },
                     Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { startActivity(Intent(this, SettingsActivity::class.java)) },
                 )
             }
@@ -531,7 +547,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateWatchVisibility() {
-        watchBox.visibility = if (prefs.showWatch && posters.isNotEmpty() && quickPanel.visibility != View.VISIBLE) View.VISIBLE else View.GONE
+        watchBox.visibility = if (prefs.showWatch && posters.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun openPoster(p: Posters.Item) {
@@ -553,9 +569,10 @@ class MainActivity : Activity() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val box = FrameLayout(this@MainActivity).apply {
                 isFocusable = true; isClickable = true
-                foreground = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.poster_focus)
-                setBackgroundColor(0xFF15181F.toInt())
-                layoutParams = RecyclerView.LayoutParams(dp(184), dp(120)).apply { topMargin = dp(7) }
+                foreground = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, R.drawable.poster_focus_round)
+                layoutParams = RecyclerView.LayoutParams(dp(196), dp(112)).apply { setMargins(dp(6), dp(10), dp(6), 0) }
+                clipToOutline = true
+                background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(0xFF15181F.toInt()) }
             }
             val img = ImageView(this@MainActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             box.addView(img, FrameLayout.LayoutParams(-1, -1))
@@ -585,6 +602,150 @@ class MainActivity : Activity() {
             Posters.into(this@MainActivity, p.image, h.img)
             h.itemView.setOnClickListener { openPoster(p) }
         }
+    }
+
+    // ---------------- المحتوى البارز (يتبدل تلقائياً) ----------------
+    private class Feature(
+        val badge: String, val kicker: String, val title: String, val meta: String, val desc: String,
+        val avatar: android.graphics.Bitmap?, val avatarColor: Int?,
+        val primary: String, val onPrimary: () -> Unit,
+        val secondary: String?, val onSecondary: (() -> Unit)?,
+    )
+
+    private var feature: Feature? = null
+    private var featureIdx = 0
+    private var featureCount = 1
+    private val ROTATE_MS = 12_000L
+    private val rotate = object : Runnable {
+        override fun run() {
+            val heroFocused = findViewById<View>(R.id.heroBtns).hasFocus()
+            if (!heroFocused && quickPanel.visibility != View.VISIBLE) {
+                hero.animate().alpha(0f).setDuration(220).withEndAction {
+                    showFeature(featureIdx + 1)
+                    hero.animate().alpha(1f).setDuration(320).start()
+                }.start()
+            }
+            handler.postDelayed(this, ROTATE_MS)
+        }
+    }
+    private val radioListener: () -> Unit = { if (!isFinishing) showFeature(featureIdx) }
+
+    private fun features(): List<Feature> {
+        val RS = ma.noor.launcher.radio.RadioState
+        val Q = ma.noor.launcher.quran.Quran
+        val st = RS.station
+        val quranActive = RS.isActive && st != null && Q.parse(st.url) != null
+        val radioActive = RS.isActive && st != null && Q.parse(st.url) == null
+        val paused = RS.status == ma.noor.launcher.radio.RadioState.Status.PAUSED
+        val pauseLabel = if (paused) L.t("▶  استئناف", "▶  Reprendre", "▶  Resume") else L.t("❚❚  إيقاف مؤقت", "❚❚  Pause", "❚❚  Pause")
+
+        // القرآن
+        val last = prefs.lastQuranStation?.let { try { ma.noor.launcher.radio.Station.fromJson(org.json.JSONObject(it)) } catch (_: Exception) { null } }
+        val parsed = (if (quranActive) Q.parse(st!!.url) else null) ?: Q.parse(last?.url)
+        val friday = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY
+        val rid = parsed?.first ?: "dosari"
+        val n = parsed?.second ?: if (friday) 18 else 67
+        val r = Q.reciter(rid)
+        val quran = if (quranActive) Feature(
+            L.t("يُتلى الآن", "En lecture", "Now playing"), L.t("القرآن الكريم", "Saint Coran", "Holy Quran"),
+            RS.detail.ifEmpty { Q.surahName(n) }, r.name + "  ·  " + L.t("رواية ", "", "") + r.riwaya,
+            L.t("تتابع السور تلقائياً بصوت القارئ.", "Les sourates s'enchaînent automatiquement.", "Surahs continue automatically."),
+            Q.art(this, r), null,
+            pauseLabel, { RS.togglePause(this) },
+            L.t("السورة التالية", "Sourate suivante", "Next surah"), { RS.skip(this, 1) },
+        ) else Feature(
+            L.t("استمع الآن", "Écouter", "Listen now"), L.t("القرآن الكريم", "Saint Coran", "Holy Quran") + "  ·  " + r.riwaya,
+            Q.surahName(n), r.name + "  ·  " + Q.meta(n),
+            if (friday && n == 18) L.t("سورة الكهف ليوم الجمعة.", "Sourate Al-Kahf pour le vendredi.", "Surah Al-Kahf for Friday.")
+            else L.t("تلاوة هادئة، وتتابع السور بعدها تلقائياً.", "Récitation paisible, les sourates s'enchaînent.", "Calm recitation, surahs continue automatically."),
+            Q.art(this, r), null,
+            L.t("▶  استمع", "▶  Écouter", "▶  Listen"), { RS.play(this, Q.station(rid, n)) },
+            L.t("كل القراء", "Tous les récitateurs", "All reciters"), { startActivity(Intent(this, QuranActivity::class.java)) },
+        )
+
+        // الإذاعات
+        val lastSt = prefs.lastStation?.let { try { ma.noor.launcher.radio.Station.fromJson(org.json.JSONObject(it)) } catch (_: Exception) { null } }
+            ?.takeIf { Q.parse(it.url) == null && it.kind != ma.noor.launcher.radio.Kind.QURAN }
+        val rst = if (radioActive) st else lastSt
+        val radio = if (rst != null) Feature(
+            if (radioActive) L.t("على الهواء", "En direct", "Live") else L.t("إذاعة", "Radio", "Radio"),
+            L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"),
+            rst.name, rst.subtitle.ifEmpty { L.t("بث مباشر", "En direct", "Live") },
+            L.t("آخر إذاعة استمعت إليها، بضغطة واحدة.", "Votre dernière radio, en un clic.", "Your last radio, one click away."),
+            null, rst.color,
+            if (radioActive) pauseLabel else L.t("▶  استمع", "▶  Écouter", "▶  Listen"),
+            { if (radioActive) RS.togglePause(this) else RS.play(this, rst) },
+            L.t("كل الإذاعات", "Toutes les radios", "All radios"), { startActivity(Intent(this, RadioActivity::class.java)) },
+        ) else Feature(
+            L.t("إذاعة", "Radio", "Radio"), L.t("مباشر", "En direct", "Live"),
+            L.t("الإذاعات المغربية", "Radios marocaines", "Moroccan radios"), L.t("بث مباشر", "En direct", "Live"),
+            L.t("ميدي 1، هيت راديو، مارس، شذى… كلها في مكان واحد.", "Médi 1, Hit Radio, Mars, Chada… au même endroit.", "Medi 1, Hit Radio, Mars, Chada… all in one place."),
+            null, 0xFFC94B2D.toInt(),
+            L.t("تصفح الإذاعات", "Parcourir", "Browse"), { startActivity(Intent(this, RadioActivity::class.java)) },
+            null, null,
+        )
+
+        val list = ArrayList<Feature>()
+        if (radioActive) { list += radio; list += quran } else { list += quran; list += radio }
+
+        // الصلاة القادمة
+        if (prefs.showPrayer && times[Prayer.FAJR] > 0) {
+            val now = System.currentTimeMillis()
+            var idx = -1
+            for (i in Prayer.FIVE) if (times[i] > now) { idx = i; break }
+            val target = if (idx >= 0) times[idx] else tomorrowFajr
+            if (idx < 0) idx = Prayer.FAJR
+            list += Feature(
+                L.t("الصلاة القادمة", "Prochaine prière", "Next prayer"), dateText,
+                Prayer.NAMES[idx] + "  " + Ui.fmtTime(target, prefs.use24h),
+                L.t("بعد ", "dans ", "in ") + fmtLeft(target - now) + "  ·  " + L.city(prefs.cityName),
+                Prayer.FIVE.joinToString("   ") { Prayer.NAMES[it] + " " + Ui.fmtTime(times[it], prefs.use24h) },
+                null, 0xFF2F6F5A.toInt(),
+                L.t("الشاشة الهادئة", "Écran ambiant", "Ambient screen"), { startActivity(Intent(this, AmbientActivity::class.java)) },
+                L.t("الإعدادات", "Paramètres", "Settings"), { startActivity(Intent(this, SettingsActivity::class.java)) },
+            )
+        }
+        return list
+    }
+
+    private fun showFeature(i: Int) {
+        val list = try { features() } catch (_: Exception) { return }
+        if (list.isEmpty()) return
+        featureCount = list.size
+        featureIdx = ((i % list.size) + list.size) % list.size
+        val f = list[featureIdx]
+        feature = f
+        findViewById<TextView>(R.id.heroBadge).text = f.badge
+        findViewById<TextView>(R.id.heroKicker).text = f.kicker
+        findViewById<TextView>(R.id.heroTitle).text = f.title
+        findViewById<TextView>(R.id.heroMeta).text = f.meta
+        findViewById<TextView>(R.id.heroDesc).text = f.desc
+        val av = findViewById<ImageView>(R.id.heroAvatar)
+        when {
+            f.avatar != null -> { av.setImageBitmap(f.avatar); av.visibility = View.VISIBLE }
+            f.avatarColor != null -> {
+                av.setImageDrawable(null)
+                av.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(f.avatarColor); setStroke(dp(1), 0x66FFFFFF) }
+                av.visibility = View.VISIBLE
+            }
+            else -> av.visibility = View.GONE
+        }
+        if (f.avatar != null) av.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33FFFFFF); setStroke(dp(1), 0xFFF3D38B.toInt()) }
+        findViewById<TextView>(R.id.heroPrimary).text = f.primary
+        val sec = findViewById<TextView>(R.id.heroSecondary)
+        if (f.secondary != null) { sec.text = f.secondary; sec.visibility = View.VISIBLE } else sec.visibility = View.GONE
+        val dots = findViewById<LinearLayout>(R.id.heroDots)
+        dots.removeAllViews()
+        for (k in 0 until list.size) {
+            dots.addView(View(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(if (k == featureIdx) 0xFFFFFFFF.toInt() else 0x66FFFFFF) }
+            }, LinearLayout.LayoutParams(dp(if (k == featureIdx) 18 else 6), dp(6)).apply { marginEnd = dp(5) })
+        }
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU) { togglePanel(Panel.QUICK); return true }
+        return super.onKeyUp(keyCode, event)
     }
 
     // ---------------- الوقت والصلاة ----------------
@@ -631,7 +792,7 @@ class MainActivity : Activity() {
         if (idx < 0) idx = Prayer.FAJR
         nextName.text = Prayer.NAMES[idx]
         nextTime.text = Ui.fmtTime(target, prefs.use24h)
-        nextCountdown.text = L.t("الصلاة القادمة • بعد ", "Prochaine prière • dans ", "Next prayer • in ") + fmtLeft(target - ms)
+        nextCountdown.text = "· " + L.t("بعد ", "dans ", "in ") + fmtLeft(target - ms)
         val span = (target - prev).coerceAtLeast(1)
         prayerRing.progress = (ms - prev).toFloat() / span
     }

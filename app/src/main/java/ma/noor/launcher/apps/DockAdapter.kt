@@ -33,6 +33,8 @@ class DockAdapter(
     var showAdd = true
     /** مسافة عمودية بين المربعات (في شبكة التطبيقات) */
     var vGap = 0
+    /** وضع البطاقات العريضة (بأسلوب Google TV) */
+    var wide = false
 
     private val colors = HashMap<String, Int>()
 
@@ -49,15 +51,17 @@ class DockAdapter(
         fun dp(v: Int) = (v * d).toInt()
         val root = FrameLayout(c).apply {
             isFocusable = true; isClickable = true
-            layoutParams = RecyclerView.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(1), dp(vGap), dp(1), dp(vGap)) }
+            layoutParams = if (wide) RecyclerView.LayoutParams(dp(124), dp(70)).apply { setMargins(dp(6), 0, dp(6), 0) }
+                else RecyclerView.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(1), dp(vGap), dp(1), dp(vGap)) }
+            if (wide) clipToOutline = true
         }
         val banner = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(banner, FrameLayout.LayoutParams(-1, -1))
         val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val icon = ImageView(c)
-        box.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+        box.addView(icon, LinearLayout.LayoutParams(dp(if (wide) 28 else 34), dp(if (wide) 28 else 34)))
         val label = TextView(c).apply {
-            textSize = 8.5f; maxLines = 1; gravity = Gravity.CENTER
+            textSize = if (wide) 10.5f else 8.5f; maxLines = 1; gravity = Gravity.CENTER
             ellipsize = android.text.TextUtils.TruncateAt.END
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(dp(3), dp(3), dp(3), 0)
@@ -94,7 +98,20 @@ class DockAdapter(
         val special = e.pkg.startsWith("noor.")
         val bg: Int
         val fg: Int
-        if (special && e.banner != null) {
+        if (wide && special) {
+            // القرآن والإذاعات في البطاقة العريضة: لون خاص + أيقونة + اسم
+            h.banner.visibility = View.GONE; h.cap.visibility = View.GONE; h.box.visibility = View.VISIBLE
+            h.icon.setImageDrawable(e.icon)
+            val quran = e.pkg == AppsRepo.QURAN
+            h.icon.imageTintList = android.content.res.ColorStateList.valueOf(if (quran) 0xFFF3D38B.toInt() else Color.WHITE)
+            h.label.text = e.label
+            bg = if (quran) 0xFF0F5B45.toInt() else 0xFF8E2038.toInt(); fg = Color.WHITE
+        } else if (wide && e.banner != null) {
+            // بانر التلفاز الرسمي للتطبيق (16:9) يملأ البطاقة
+            h.banner.setImageDrawable(e.banner); h.banner.visibility = View.VISIBLE
+            h.box.visibility = View.GONE; h.cap.visibility = View.GONE
+            bg = Color.BLACK; fg = Color.WHITE
+        } else if (special && e.banner != null) {
             // القرآن والإذاعات: رسم خاص كامل
             h.banner.setImageDrawable(e.banner); h.banner.visibility = View.VISIBLE
             h.box.visibility = View.GONE
@@ -122,12 +139,25 @@ class DockAdapter(
     }
 
     private fun setBase(h: VH, bg: Int, fg: Int) {
-        h.itemView.background = ColorDrawable(bg)
+        h.itemView.background = if (wide) GradientDrawable().apply {
+            cornerRadius = 11 * h.itemView.resources.displayMetrics.density; setColor(bg)
+        } else ColorDrawable(bg)
         h.label.setTextColor(fg)
     }
 
     /** عند التركيز: يكبر المربع ويصير أسود مثل سامسونج */
     private fun focusAnim(h: VH, bg: Int, fg: Int) {
+        if (wide) {
+            h.itemView.setOnFocusChangeListener { v, f ->
+                val d = v.resources.displayMetrics.density
+                if (moving == null) (v as FrameLayout).foreground = if (f) GradientDrawable().apply {
+                    cornerRadius = 11 * d; setColor(0); setStroke((3 * d).toInt(), Color.WHITE)
+                } else null
+                v.animate().scaleX(if (f) 1.12f else 1f).scaleY(if (f) 1.12f else 1f)
+                    .translationZ(if (f) 24f else 0f).setDuration(160).start()
+            }
+            return
+        }
         h.itemView.setOnFocusChangeListener { v, f ->
             if (h.banner.visibility != View.VISIBLE) {
                 v.background = ColorDrawable(if (f) Color.BLACK else bg)
