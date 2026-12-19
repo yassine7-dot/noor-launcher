@@ -132,7 +132,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.heroSecondary).onFocusChangeListener = heroFocus
 
         // شريط التطبيقات
-        appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        appsRow.layoutManager = if (BuildConfig.LITE)
+            androidx.recyclerview.widget.GridLayoutManager(this, 2, androidx.recyclerview.widget.GridLayoutManager.HORIZONTAL, false)
+        else LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         appsRow.itemAnimator = null
         appsAdapter = DockAdapter({ e ->
             if (appsAdapter.moving != null) endMove()
@@ -141,6 +143,13 @@ class MainActivity : Activity() {
         }, { if (Extras.isPlaceholder(it)) extraMenu(it) else appMenu(it) }, { AppsActivity.pick(this) })
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         appsAdapter.wide = true; appsAdapter.showAdd = true
+        if (BuildConfig.LITE) {
+            // بطاقات على قد الشاشة (7 تقريباً في العرض) وصفّان من التطبيقات
+            val wDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+            val w = ((wDp - 88) / 7.3f).toInt().coerceIn(110, 176)
+            appsAdapter.cardW = w; appsAdapter.cardH = w * 9 / 16
+            appsRow.layoutParams = appsRow.layoutParams.apply { height = dp(2 * (appsAdapter.cardH + 10) + 26) }
+        }
         appsRow.adapter = appsAdapter
         appsRow.setHasFixedSize(true)
         appsRow.setItemViewCacheSize(24)
@@ -361,13 +370,19 @@ class MainActivity : Activity() {
 
     private fun moveKey(e: AppEntry, k: Int, ev: KeyEvent): Boolean {
         if (appsAdapter.moving != e.pkg) return false
-        if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) return true
-        if (k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false
+        val vertical = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
+        if (vertical && !BuildConfig.LITE) return true
+        if (!vertical && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false
         if (ev.action != KeyEvent.ACTION_DOWN) return true
-        val rtl = appsRow.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val step = if ((k == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
         val favs = prefs.favorites.toMutableList()
         val i = favs.indexOf(e.pkg)
+        val rtl = appsRow.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // في صفّين: يمين/يسار = عمود (±2)، فوق/تحت = نفس العمود
+        val step = when {
+            vertical -> if (k == KeyEvent.KEYCODE_DPAD_DOWN) (if (i % 2 == 0) 1 else 0) else (if (i % 2 == 1) -1 else 0)
+            else -> (if ((k == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1) * (if (BuildConfig.LITE) 2 else 1)
+        }
+        if (step == 0) return true
         val j = i + step
         if (i < 0 || j !in favs.indices) return true
         favs[i] = favs[j]; favs[j] = e.pkg

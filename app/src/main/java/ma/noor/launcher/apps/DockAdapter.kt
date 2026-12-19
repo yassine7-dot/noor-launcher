@@ -35,6 +35,9 @@ class DockAdapter(
     var vGap = 0
     /** وضع البطاقات العريضة (بأسلوب Google TV) */
     var wide = false
+    /** مقاس البطاقة العريضة بالـ dp (يُحسب حسب الشاشة) */
+    var cardW = 124
+    var cardH = 70
 
     private val colors = HashMap<String, Int>()
 
@@ -51,7 +54,7 @@ class DockAdapter(
         fun dp(v: Int) = (v * d).toInt()
         val root = FrameLayout(c).apply {
             isFocusable = true; isClickable = true
-            layoutParams = if (wide) RecyclerView.LayoutParams(dp(124), dp(70)).apply { setMargins(dp(6), 0, dp(6), 0) }
+            layoutParams = if (wide) RecyclerView.LayoutParams(dp(cardW), dp(cardH)).apply { setMargins(dp(6), dp(5), dp(6), dp(5)) }
                 else RecyclerView.LayoutParams(dp(68), dp(68)).apply { setMargins(dp(1), dp(vGap), dp(1), dp(vGap)) }
             if (wide) clipToOutline = true
         }
