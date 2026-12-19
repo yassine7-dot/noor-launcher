@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -132,9 +133,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.heroSecondary).onFocusChangeListener = heroFocus
 
         // شريط التطبيقات
-        appsRow.layoutManager = if (BuildConfig.LITE)
-            androidx.recyclerview.widget.GridLayoutManager(this, 2, androidx.recyclerview.widget.GridLayoutManager.HORIZONTAL, false)
-        else LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         appsRow.itemAnimator = null
         appsAdapter = DockAdapter({ e ->
             if (appsAdapter.moving != null) endMove()
@@ -144,11 +143,12 @@ class MainActivity : Activity() {
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         appsAdapter.wide = true; appsAdapter.showAdd = true
         if (BuildConfig.LITE) {
-            // بطاقات على قد الشاشة (7 تقريباً في العرض) وصفّان من التطبيقات
+            // صف واحد من 7 بطاقات يملأ عرض الشاشة، وفوقه أوقات الصلاة
             val wDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-            val w = ((wDp - 88) / 7.3f).toInt().coerceIn(110, 176)
-            appsAdapter.cardW = w; appsAdapter.cardH = w * 9 / 16
-            appsRow.layoutParams = appsRow.layoutParams.apply { height = dp(2 * (appsAdapter.cardH + 10) + 26) }
+            val w = ((wDp - 76) / 7f - 12).toInt().coerceIn(110, 240)
+            appsAdapter.cardW = w; appsAdapter.cardH = w * 4 / 5
+            appsRow.layoutParams = appsRow.layoutParams.apply { height = dp(appsAdapter.cardH + 10 + 24) }
+            findViewById<View>(R.id.liteSpacer).visibility = View.VISIBLE
         }
         appsRow.adapter = appsAdapter
         appsRow.setHasFixedSize(true)
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
     private fun moveKey(e: AppEntry, k: Int, ev: KeyEvent): Boolean {
         if (appsAdapter.moving != e.pkg) return false
         val vertical = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
-        if (vertical && !BuildConfig.LITE) return true
+        if (vertical) return true
         if (!vertical && k != KeyEvent.KEYCODE_DPAD_LEFT && k != KeyEvent.KEYCODE_DPAD_RIGHT) return false
         if (ev.action != KeyEvent.ACTION_DOWN) return true
         val favs = prefs.favorites.toMutableList()
@@ -379,8 +379,8 @@ class MainActivity : Activity() {
         val rtl = appsRow.layoutDirection == View.LAYOUT_DIRECTION_RTL
         // في صفّين: يمين/يسار = عمود (±2)، فوق/تحت = نفس العمود
         val step = when {
-            vertical -> if (k == KeyEvent.KEYCODE_DPAD_DOWN) (if (i % 2 == 0) 1 else 0) else (if (i % 2 == 1) -1 else 0)
-            else -> (if ((k == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1) * (if (BuildConfig.LITE) 2 else 1)
+            vertical -> 0
+            else -> if ((k == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) 1 else -1
         }
         if (step == 0) return true
         val j = i + step
@@ -818,6 +818,51 @@ class MainActivity : Activity() {
         bindInfo()
     }
 
+    private var stripKey = ""
+
+    /** نور لايت: بطاقات الصلوات الخمس فوق التطبيقات، والصلاة القادمة بارزة */
+    private fun updatePrayerStrip(ms: Long) {
+        val strip = findViewById<LinearLayout>(R.id.prayerStrip) ?: return
+        if (!BuildConfig.LITE || !prefs.showPrayer || times[Prayer.FAJR] <= 0) { strip.visibility = View.GONE; return }
+        var idx = -1
+        for (i in Prayer.FIVE) if (times[i] > ms) { idx = i; break }
+        val target = if (idx >= 0) times[idx] else tomorrowFajr
+        if (idx < 0) idx = Prayer.FAJR
+        val key = "$timesKey|$idx|${(target - ms + 59_999) / 60_000}|${prefs.use24h}|${L.dir()}"
+        if (key == stripKey && strip.visibility == View.VISIBLE) return
+        stripKey = key
+        strip.visibility = View.VISIBLE
+        strip.removeAllViews()
+        strip.layoutDirection = L.dir()
+        strip.addView(TextView(this).apply {
+            text = L.t("أوقات الصلاة", "Horaires de prière", "Prayer times") + "  ·  " + L.city(prefs.cityName)
+            textSize = 14f; setTextColor(0xE6FFFFFF.toInt()); typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setShadowLayer(6f, 0f, 0f, 0x99000000.toInt())
+        })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(4)) }
+        for ((n, i) in Prayer.FIVE.withIndex()) {
+            val next = i == idx
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (next) Color.WHITE else 0x26FFFFFF) }
+            }
+            val fg = if (next) 0xFF111111.toInt() else Color.WHITE
+            card.addView(TextView(this).apply { text = Prayer.NAMES[i]; textSize = 13f; setTextColor(if (next) 0xFF333333.toInt() else 0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
+            card.addView(TextView(this).apply {
+                text = Ui.fmtTime(if (next) target else times[i], prefs.use24h); textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            })
+            if (next) card.addView(TextView(this).apply {
+                text = L.t("بعد ", "dans ", "in ") + fmtLeft(target - ms); textSize = 11f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                setPadding(dp(8), dp(1), dp(8), dp(2))
+                background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(0xFF1D8A4E.toInt()) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(3) })
+            row.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply { if (n > 0) marginStart = dp(12) })
+        }
+        strip.addView(row)
+    }
+
     private fun fmtLeft(ms: Long): String {
         val mins = ((ms + 59_999) / 60_000).toInt()
         return if (mins < 60) "$mins " + L.t("دقيقة", "min", "min")
@@ -840,6 +885,7 @@ class MainActivity : Activity() {
             ampm.visibility = View.VISIBLE
         }
 
+        updatePrayerStrip(now.timeInMillis)
         if (!prefs.showPrayer) return
         val ms = now.timeInMillis
         var idx = -1
