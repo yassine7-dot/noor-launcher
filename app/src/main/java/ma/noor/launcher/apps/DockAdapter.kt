@@ -153,8 +153,9 @@ class DockAdapter(
                 if (moving == null) (v as FrameLayout).foreground = if (f) GradientDrawable().apply {
                     cornerRadius = 11 * d; setColor(0); setStroke((3 * d).toInt(), Color.WHITE)
                 } else null
-                v.animate().scaleX(if (f) 1.12f else 1f).scaleY(if (f) 1.12f else 1f)
-                    .translationZ(if (f) 24f else 0f).setDuration(160).start()
+                val an = v.animate().scaleX(if (f) 1.12f else 1f).scaleY(if (f) 1.12f else 1f).setDuration(140).withLayer()
+                if (!ma.noor.launcher.BuildConfig.LITE) an.translationZ(if (f) 24f else 0f)
+                an.start()
             }
             return
         }

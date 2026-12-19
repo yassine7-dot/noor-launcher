@@ -98,6 +98,17 @@ object Wallpaper {
         return BUILTIN + (day % BUILTIN_COUNT + 1)
     }
 
+    /** خلفيات بألوان الفرق والمغرب (بدون شعارات) بدقة 4K */
+    const val TEAM_COUNT = 5
+    fun teamKey(n: Int) = BUILTIN + "t" + n
+    fun teamTitle(n: Int): String = when (n) {
+        1 -> L.t("الأزرق والعنابي", "Bleu et grenat", "Blue & garnet")
+        2 -> L.t("الأخضر والأبيض", "Vert et blanc", "Green & white")
+        3 -> L.t("الأحمر والأبيض", "Rouge et blanc", "Red & white")
+        4 -> L.t("الأبيض والذهبي", "Blanc et or", "White & gold")
+        else -> L.t("ألوان المغرب", "Couleurs du Maroc", "Morocco colours")
+    }
+
     fun builtinTitle(n: Int): String = when (n) {
         1 -> L.t("صحراء ليلية", "Désert la nuit", "Desert night")
         2 -> L.t("جبال عند الغروب", "Montagnes au coucher du soleil", "Mountain sunset")
@@ -153,7 +164,7 @@ object Wallpaper {
                 while (o.outWidth / (sample * 2) >= target) sample *= 2
                 BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply {
                     inSampleSize = sample
-                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
                 })
             } catch (_: Throwable) {
                 null

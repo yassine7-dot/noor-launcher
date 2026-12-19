@@ -138,6 +138,8 @@ class MainActivity : Activity() {
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         appsAdapter.wide = true; appsAdapter.showAdd = true
         appsRow.adapter = appsAdapter
+        appsRow.setHasFixedSize(true)
+        appsRow.setItemViewCacheSize(24)
         (findViewById<View>(R.id.root) as ViewGroup).clipChildren = false
         showApps(AppsRepo.cache)
 
@@ -263,7 +265,7 @@ class MainActivity : Activity() {
     /** الخلفية (نهار/ليل) والتظليل حسب لون الواجهة واتجاه اللغة */
     private fun applyTheme() {
         val dark = prefs.themeDark
-        findViewById<ImageView>(R.id.scene).setImageResource(if (dark) R.drawable.scene_night else R.drawable.scene_day)
+        Scene.show(this, findViewById(R.id.scene), dark)
         val rtl = L.dir() == View.LAYOUT_DIRECTION_RTL
         findViewById<View>(R.id.scrimSide).background = GradientDrawable(
             if (rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT,
@@ -542,12 +544,12 @@ class MainActivity : Activity() {
 
     // ---------------- شاهد الآن ----------------
     private fun loadPosters() {
-        if (!prefs.showWatch) { posters = emptyList(); updateWatchVisibility(); return }
+        if (BuildConfig.LITE || !prefs.showWatch) { posters = emptyList(); updateWatchVisibility(); return }
         Posters.load(this) { list -> posters = list; watchAdapter.notifyDataSetChanged(); updateWatchVisibility() }
     }
 
     private fun updateWatchVisibility() {
-        watchBox.visibility = if (prefs.showWatch && posters.isNotEmpty()) View.VISIBLE else View.GONE
+        watchBox.visibility = if (!BuildConfig.LITE && prefs.showWatch && posters.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun openPoster(p: Posters.Item) {
@@ -620,15 +622,21 @@ class MainActivity : Activity() {
         override fun run() {
             val heroFocused = findViewById<View>(R.id.heroBtns).hasFocus()
             if (!heroFocused && quickPanel.visibility != View.VISIBLE) {
-                hero.animate().alpha(0f).setDuration(220).withEndAction {
+                hero.animate().alpha(0f).setDuration(200).withLayer().withEndAction {
                     showFeature(featureIdx + 1)
-                    hero.animate().alpha(1f).setDuration(320).start()
+                    hero.animate().alpha(1f).setDuration(260).withLayer().start()
                 }.start()
             }
             handler.postDelayed(this, ROTATE_MS)
         }
     }
     private val radioListener: () -> Unit = { if (!isFinishing) showFeature(featureIdx) }
+
+    /** صور القراء محفوظة في الذاكرة حتى لا تُفك في كل تبديل */
+    private val artCache = HashMap<String, android.graphics.Bitmap?>()
+    private fun art(r: ma.noor.launcher.quran.Quran.Reciter) = artCache.getOrPut(r.id) {
+        try { ma.noor.launcher.quran.Quran.art(this, r) } catch (_: Throwable) { null }
+    }
 
     private fun features(): List<Feature> {
         val RS = ma.noor.launcher.radio.RadioState
@@ -650,7 +658,7 @@ class MainActivity : Activity() {
             L.t("يُتلى الآن", "En lecture", "Now playing"), L.t("القرآن الكريم", "Saint Coran", "Holy Quran"),
             RS.detail.ifEmpty { Q.surahName(n) }, r.name + "  ·  " + L.t("رواية ", "", "") + r.riwaya,
             L.t("تتابع السور تلقائياً بصوت القارئ.", "Les sourates s'enchaînent automatiquement.", "Surahs continue automatically."),
-            Q.art(this, r), null,
+            art(r), null,
             pauseLabel, { RS.togglePause(this) },
             L.t("السورة التالية", "Sourate suivante", "Next surah"), { RS.skip(this, 1) },
         ) else Feature(
@@ -658,7 +666,7 @@ class MainActivity : Activity() {
             Q.surahName(n), r.name + "  ·  " + Q.meta(n),
             if (friday && n == 18) L.t("سورة الكهف ليوم الجمعة.", "Sourate Al-Kahf pour le vendredi.", "Surah Al-Kahf for Friday.")
             else L.t("تلاوة هادئة، وتتابع السور بعدها تلقائياً.", "Récitation paisible, les sourates s'enchaînent.", "Calm recitation, surahs continue automatically."),
-            Q.art(this, r), null,
+            art(r), null,
             L.t("▶  استمع", "▶  Écouter", "▶  Listen"), { RS.play(this, Q.station(rid, n)) },
             L.t("كل القراء", "Tous les récitateurs", "All reciters"), { startActivity(Intent(this, QuranActivity::class.java)) },
         )

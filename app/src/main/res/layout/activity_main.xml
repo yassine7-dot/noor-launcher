@@ -12,7 +12,7 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
-        android:src="@drawable/scene_day" />
+        android:src="@null" />
 
     <ImageView
         android:id="@+id/wallpaper"

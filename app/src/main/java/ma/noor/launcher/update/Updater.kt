@@ -26,7 +26,9 @@ import kotlin.concurrent.thread
  * يبحث عن نسخة أحدث، يحمّلها، ثم يفتح شاشة التثبيت (يكفي الضغط على Install).
  */
 object Updater {
-    private const val API = "https://api.github.com/repos/yassine7-dot/noor-launcher/releases/latest"
+    // النسخة الكاملة: آخر إصدار؛ النسخة الخفيفة: آخر إصدار يبدأ بـ lite-
+    private val API = if (ma.noor.launcher.BuildConfig.LITE) "https://api.github.com/repos/yassine7-dot/noor-launcher/releases?per_page=20"
+        else "https://api.github.com/repos/yassine7-dot/noor-launcher/releases/latest"
     private const val EVERY = 6 * 60 * 60 * 1000L
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var busy = false
@@ -59,7 +61,12 @@ object Updater {
         thread {
             val rel = try {
                 RadioBrowser.httpGet(API, 10000)?.let { txt ->
-                    val o = JSONObject(txt)
+                    val o = if (!ma.noor.launcher.BuildConfig.LITE) JSONObject(txt) else {
+                        val arr = org.json.JSONArray(txt)
+                        (0 until arr.length()).map { arr.getJSONObject(it) }
+                            .firstOrNull { it.optString("tag_name").startsWith("lite-") && !it.optBoolean("draft") }
+                            ?: return@let null
+                    }
                     val assets = o.optJSONArray("assets")
                     var url = ""
                     if (assets != null) for (i in 0 until assets.length()) {

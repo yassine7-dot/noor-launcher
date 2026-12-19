@@ -34,6 +34,8 @@ import kotlin.concurrent.thread
 class WallpaperPickerActivity : Activity() {
     private companion object {
         const val BUILTIN_Q = "@builtin"
+        const val TEAMS_Q = "@teams"
+        const val DEFAULT = "default"
         const val ASSET = "asset:"
     }
 
@@ -43,6 +45,7 @@ class WallpaperPickerActivity : Activity() {
     private val themes by lazy {
         listOf(
             Theme(L.t("خلفيات مدمجة", "Fonds intégrés", "Built-in"), BUILTIN_Q),
+            Theme(L.t("ألوان الفرق", "Couleurs des équipes", "Team colours"), TEAMS_Q),
             Theme(L.t("ثلج", "Neige", "Snow"), "snow winter landscape"),
             Theme(L.t("بحار وشواطئ", "Mer et plages", "Sea & beaches"), "sea coast beach"),
             Theme(L.t("جبال", "Montagnes", "Mountains"), "mountain landscape"),
@@ -144,13 +147,16 @@ class WallpaperPickerActivity : Activity() {
             val found = when (th.query) {
                 null -> bing()
                 BUILTIN_Q -> builtins()
+                TEAMS_Q -> (1..Wallpaper.TEAM_COUNT).map { n ->
+                    Item(Wallpaper.teamKey(n), ASSET + Wallpaper.builtinAsset(Wallpaper.teamKey(n)), Wallpaper.teamTitle(n))
+                }
                 else -> commons(th.query!!)
             }
             main.post {
                 if (isFinishing || id != loadId) return@post
                 items.clear(); items.addAll(found); adapter.notifyDataSetChanged()
                 status.text = if (found.isEmpty()) L.t("تعذّر تحميل الصور، تحقق من الإنترنت", "Impossible de charger les images, vérifiez Internet", "Couldn't load pictures, check the Internet")
-                else if (th.query == BUILTIN_Q) L.t("تعمل بدون إنترنت • اختر صورة، أو «تبديل تلقائي» لتتغير كل يوم", "Sans Internet • choisissez une image, ou « Changement automatique » pour en changer chaque jour", "Works offline • pick one, or \"Auto change\" for a new one every day")
+                else if (th.query == BUILTIN_Q || th.query == TEAMS_Q) L.t("تعمل بدون إنترنت • اختر صورة، أو «تبديل تلقائي» لتتغير كل يوم", "Sans Internet • choisissez une image, ou « Changement automatique » pour en changer chaque jour", "Works offline • pick one, or \"Auto change\" for a new one every day")
                 else "${found.size} " + L.t("صورة • اختر صورة بالريموت ثم اضغط OK", "images • choisissez avec la télécommande puis OK", "pictures • pick one with the remote and press OK")
             }
         }
@@ -159,6 +165,8 @@ class WallpaperPickerActivity : Activity() {
     /** الخلفيات المدمجة في التطبيق + خيار التبديل التلقائي اليومي بينها. */
     private fun builtins(): List<Item> {
         val out = ArrayList<Item>()
+        out += Item(DEFAULT, ASSET + (if (prefs.themeDark) "scene_night.jpg" else "scene_day.jpg"),
+            L.t("الافتراضية: جبال (4K)", "Par défaut : montagnes (4K)", "Default: mountains (4K)"))
         out += Item(Wallpaper.BUILTIN_AUTO, ASSET + Wallpaper.builtinAsset(Wallpaper.builtinToday()),
             L.t("تبديل تلقائي كل يوم", "Changement automatique chaque jour", "Auto change every day"))
         for (n in 1..Wallpaper.BUILTIN_COUNT) {
@@ -228,6 +236,11 @@ class WallpaperPickerActivity : Activity() {
     }
 
     private fun choose(it: Item) {
+        if (it.key == DEFAULT) {
+            prefs.wallpaperOn = false
+            Toast.makeText(this, L.t("تم: الخلفية الافتراضية", "OK : fond par défaut", "Done: default background"), Toast.LENGTH_SHORT).show()
+            finish(); return
+        }
         prefs.wallpaperOn = true
         prefs.wallpaperFixed = it.key
         prefs.wallpaperTime = 0L
@@ -245,8 +258,13 @@ class WallpaperPickerActivity : Activity() {
         pool.execute {
             val bmp = if (url.startsWith(ASSET)) { try {
                 // صورة مصغّرة من الخلفيات المدمجة (1920 ← 480 بكسل)
-                assets.open(url.removePrefix(ASSET)).use {
-                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = Bitmap.Config.RGB_565 })
+                val name = url.removePrefix(ASSET)
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                assets.open(name).use { BitmapFactory.decodeStream(it, null, o) }
+                var s = 1
+                while (o.outWidth / (s * 2) >= 480) s *= 2
+                assets.open(name).use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s; inPreferredConfig = Bitmap.Config.RGB_565 })
                 }
             } catch (_: Exception) { null } } else try {
                 val c = URL(url).openConnection() as HttpURLConnection

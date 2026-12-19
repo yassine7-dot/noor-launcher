@@ -126,8 +126,8 @@ class SettingsActivity : Activity() {
                 section(L.t("أعلى الشاشة", "Haut de l'écran", "Top of screen"))
                 toggle(L.t("إظهار الصلاة القادمة", "Afficher la prochaine prière", "Show next prayer"), prefs.showPrayer) { prefs.showPrayer = !prefs.showPrayer; build() }
                 row(L.t("الطقس والمدينة", "Météo et ville", "Weather & city"), L.city(prefs.cityName)) { pickCity() }
-                section(L.t("شاهد الآن", "À regarder", "Watch now"))
-                toggle(L.t("إظهار \"شاهد الآن\"", "Afficher « À regarder »", "Show \"Watch now\""), prefs.showWatch) { prefs.showWatch = !prefs.showWatch; build() }
+                if (!BuildConfig.LITE) section(L.t("شاهد الآن", "À regarder", "Watch now"))
+                if (!BuildConfig.LITE) toggle(L.t("إظهار \"شاهد الآن\"", "Afficher « À regarder »", "Show \"Watch now\""), prefs.showWatch) { prefs.showWatch = !prefs.showWatch; build() }
                 section(L.t("شريط التطبيقات", "Barre d'applications", "Apps bar"))
                 row(L.t("تطبيقات الشاشة الرئيسية", "Applications de l'accueil", "Home screen apps"), "${prefs.favorites.size}") { AppsActivity.pick(this) }
             }

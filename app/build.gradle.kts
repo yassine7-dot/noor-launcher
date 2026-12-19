@@ -15,6 +15,23 @@ android {
         versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
+    buildFeatures { buildConfig = true }
+
+    // نسختان من نفس الكود: الكاملة (ma.noor.launcher) والخفيفة للأجهزة الضعيفة (ma.noor.launcher.lite)
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "LITE", "false")
+        }
+        create("lite") {
+            dimension = "edition"
+            applicationIdSuffix = ".lite"
+            versionName = "2.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+            buildConfigField("boolean", "LITE", "true")
+        }
+    }
+
     signingConfigs {
         create("noor") {
             storeFile = rootProject.file("signing/noor.jks")
