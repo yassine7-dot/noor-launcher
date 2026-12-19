@@ -65,10 +65,12 @@ object SysSettings {
 
     /** عنوان IP المحلي للجهاز (للاتصال بالـ ADB) */
     fun ip(): String? = try {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList() }
-            .firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+        // الأولوية: wlan0 ثم eth0 ثم أي واجهة محلية (192.168.x / 10.x)
+        val ifs = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+        val ordered = ifs.sortedBy { when { it.name.startsWith("wlan") -> 0; it.name.startsWith("eth") -> 1; else -> 2 } }
+        ordered.flatMap { it.inetAddresses.toList() }
+            .filter { it is Inet4Address && !it.isLoopbackAddress }
+            .let { a -> a.firstOrNull { it.isSiteLocalAddress } ?: a.firstOrNull() }
             ?.hostAddress
     } catch (_: Exception) { null }
 }

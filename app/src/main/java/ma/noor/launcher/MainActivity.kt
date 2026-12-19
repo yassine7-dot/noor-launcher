@@ -496,7 +496,7 @@ class MainActivity : Activity() {
                 title.text = L.t("الإعدادات السريعة", "Paramètres rapides", "Quick settings") +
                     (SysSettings.ip()?.let { "   ·   IP  $it" } ?: "")
                 listOf(
-                    Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { SysSettings.openNetwork(this) },
+                    Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { if (BuildConfig.LITE) startActivity(Intent(this, WifiActivity::class.java)) else SysSettings.openNetwork(this) },
                     Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { st(Settings.ACTION_BLUETOOTH_SETTINGS) },
                     Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { st(Settings.ACTION_APPLICATION_SETTINGS) },
                     Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },

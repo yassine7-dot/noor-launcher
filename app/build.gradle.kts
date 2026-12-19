@@ -27,6 +27,8 @@ android {
         create("lite") {
             dimension = "edition"
             applicationIdSuffix = ".lite"
+            // 28: يسمح لصفحة الويفي الخاصة بنور بالاتصال بالشبكات على أجهزة TV Box
+            targetSdk = 28
             versionName = "2.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
             buildConfigField("boolean", "LITE", "true")
         }
