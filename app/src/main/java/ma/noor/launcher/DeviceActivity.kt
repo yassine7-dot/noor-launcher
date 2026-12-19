@@ -49,7 +49,7 @@ class DeviceActivity : Activity() {
     companion object {
         const val EXTRA_SECTION = "section"
         const val WIFI = "wifi"; const val BT = "bt"; const val SOUND = "sound"; const val DISPLAY = "display"
-        const val APPS = "apps"; const val STORAGE = "storage"; const val TIME = "time"; const val ABOUT = "about"; const val NOOR = "noor"
+        const val APPS = "apps"; const val STORAGE = "storage"; const val TIME = "time"; const val ABOUT = "about"; const val DEV = "dev"; const val NOOR = "noor"
     }
 
     private lateinit var side: LinearLayout
@@ -90,6 +90,7 @@ class DeviceActivity : Activity() {
             Sec(STORAGE, R.drawable.qs_storage, t("التخزين والذاكرة", "Stockage et mémoire", "Storage & memory")),
             Sec(TIME, R.drawable.qs_time, t("التاريخ والوقت", "Date et heure", "Date & time")),
             Sec(ABOUT, R.drawable.qs_info, t("حول الجهاز", "À propos", "About")),
+            Sec(DEV, R.drawable.qs_dev, t("وضع المطور", "Options développeur", "Developer options")),
             Sec(NOOR, R.drawable.qs_more, t("إعدادات نور", "Paramètres Noor", "Noor settings")),
         )
     }
@@ -148,6 +149,56 @@ class DeviceActivity : Activity() {
         try { bt?.cancelDiscovery() } catch (_: Exception) { }
     }
 
+    // ───────── التنقل بالريموت ─────────
+
+    private fun inSide(v: View?): Boolean { var p = v?.parent; while (p != null) { if (p === side) return true; p = p.parent }; return false }
+    private fun inContent(v: View?): Boolean { var p = v?.parent; while (p != null) { if (p === content) return true; p = p.parent }; return false }
+    private val rtl get() = L.dir() == View.LAYOUT_DIRECTION_RTL
+
+    private fun focusables(): List<View> {
+        val out = ArrayList<View>()
+        fun walk(v: View) { if (v.isFocusable && v.visibility == View.VISIBLE) out += v else if (v is LinearLayout) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+        walk(content); return out
+    }
+
+    private fun toContent(): Boolean {
+        val f = focusables().firstOrNull() ?: return true
+        f.requestFocus(); return true
+    }
+
+    private fun toSide(): Boolean { side.findViewWithTag<View>(section)?.requestFocus(); return true }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            val cur = currentFocus
+            val towardContent = if (rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            val towardSide = if (rtl) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+            when {
+                inSide(cur) && (e.keyCode == towardContent) -> {
+                    if (section == WIFI || section == NOOR) { open(section); return true }
+                    return toContent()
+                }
+                inSide(cur) && e.keyCode == towardSide -> return true
+                inContent(cur) && cur?.tag == "i:snd.vol" && (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) -> return super.dispatchKeyEvent(e)
+                inContent(cur) && (e.keyCode == towardSide || e.keyCode == KeyEvent.KEYCODE_BACK) -> return toSide()
+                inContent(cur) && e.keyCode == towardContent -> return true
+                inContent(cur) && (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) -> {
+                    val l = focusables(); val i = l.indexOf(cur)
+                    val j = if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) i + 1 else i - 1
+                    if (i >= 0 && j in l.indices) l[j].requestFocus()
+                    return true
+                }
+                inSide(cur) && (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) -> {
+                    val i = (0 until side.childCount).firstOrNull { side.getChildAt(it) === cur } ?: -1
+                    val j = if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) i + 1 else i - 1
+                    if (i >= 0 && j in 0 until side.childCount) side.getChildAt(j).requestFocus()
+                    return true
+                }
+            }
+        } else if (e.action == KeyEvent.ACTION_UP && e.keyCode == KeyEvent.KEYCODE_BACK && inContent(currentFocus)) return true
+        return super.dispatchKeyEvent(e)
+    }
+
     // ───────── عناصر الواجهة ─────────
 
     private fun sideRow(s: Sec): View = LinearLayout(this).apply {
@@ -176,15 +227,10 @@ class DeviceActivity : Activity() {
         when (id) {
             WIFI -> startActivity(Intent(this, WifiActivity::class.java))
             NOOR -> startActivity(Intent(this, SettingsActivity::class.java))
-            else -> { show(id); content.post { firstFocusable(content)?.requestFocus() } }
+            else -> { show(id); content.post { toContent() } }
         }
     }
 
-    private fun firstFocusable(v: View): View? {
-        if (v.isFocusable && v.visibility == View.VISIBLE) return v
-        if (v is LinearLayout) for (i in 0 until v.childCount) firstFocusable(v.getChildAt(i))?.let { return it }
-        return null
-    }
 
     private fun refreshSide() {
         for (i in 0 until side.childCount) side.getChildAt(i).let { it.background = sideBg(it.hasFocus(), it.tag == section) }
@@ -202,11 +248,9 @@ class DeviceActivity : Activity() {
             addView(col, LinearLayout.LayoutParams(0, -2, 1f))
             if (value != null) addView(TextView(context).apply { text = value; textSize = 15f; setTextColor(0xCCFFFFFF.toInt()); setPadding(dp(12), 0, 0, 0) })
             background = cardBg(false)
-            if (onClick != null) {
-                isFocusable = true; isClickable = true
-                setOnFocusChangeListener { v, f -> v.background = cardBg(f) }
-                setOnClickListener { onClick() }
-            }
+            isFocusable = true
+            setOnFocusChangeListener { v, f -> v.background = cardBg(f) }
+            if (onClick != null) { isClickable = true; setOnClickListener { onClick() } }
         }
 
     private fun cardBg(f: Boolean) = GradientDrawable().apply {
@@ -240,10 +284,11 @@ class DeviceActivity : Activity() {
             STORAGE -> buildStorage()
             TIME -> buildTime()
             ABOUT -> buildAbout()
+            DEV -> buildDev()
             WIFI -> content.addView(item(t("فتح صفحة الويفي", "Ouvrir le Wi-Fi", "Open Wi-Fi"), t("البحث عن الشبكات والاتصال", "Rechercher et se connecter", "Scan and connect"), key = "wifi") { open(WIFI) })
             NOOR -> content.addView(item(t("فتح إعدادات نور", "Ouvrir les paramètres Noor", "Open Noor settings"), key = "noor") { open(NOOR) })
         }
-        focusKey?.let { k -> content.findViewWithTag<View>(k)?.requestFocus() }
+        if (focusKey != null) (content.findViewWithTag<View>(focusKey) ?: focusables().firstOrNull())?.requestFocus()
     }
 
     // ───────── البلوتوث ─────────
@@ -462,6 +507,60 @@ class DeviceActivity : Activity() {
             val mbox = packageManager.getLaunchIntentForPackage("com.mbx.settingsmbox")
             if (mbox != null) Ui.safeStart(this, mbox) else sysOpen(Settings.ACTION_SETTINGS)
         })
+    }
+
+    // ───────── وضع المطور ─────────
+
+    private fun devOn() = try { Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) == 1 } catch (_: Exception) { false }
+    private fun adbOn() = try { Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED) == 1 } catch (_: Exception) { false }
+
+    private fun buildDev() {
+        val dev = devOn(); val adb = adbOn()
+        content.addView(item(t("وضع المطور", "Mode développeur", "Developer mode"), null, if (dev) t("مفعّل", "Activé", "On") else t("غير مفعّل", "Désactivé", "Off"), "dv.state"))
+        content.addView(item(t("تصحيح USB / ADB", "Débogage USB / ADB", "USB debugging / ADB"),
+            if (canWrite()) t("اضغط للتشغيل أو الإيقاف", "Appuyez pour activer / désactiver", "Press to toggle") else t("يُشغَّل من خيارات المطور", "S'active dans les options développeur", "Enable it in developer options"),
+            if (adb) t("يعمل", "Activé", "On") else t("متوقف", "Désactivé", "Off"), "dv.adb") {
+            if (canWrite()) {
+                try { Settings.Global.putInt(contentResolver, Settings.Global.ADB_ENABLED, if (adb) 0 else 1) } catch (_: Exception) { }
+                main.postDelayed({ show(DEV, true) }, 600)
+            } else openDev()
+        })
+        content.addView(item(t("فتح خيارات المطور", "Ouvrir les options développeur", "Open developer options"),
+            if (dev) t("هنا تشغّل تصحيح USB", "Activez ici le débogage USB", "Turn on USB debugging here") else t("إذا لم تُفتح: اضغط 7 مرات على Build في «حول»", "Sinon : appuyez 7 fois sur Build dans « À propos »", "If it won't open: press Build 7 times in About"),
+            null, "dv.open") { openDev() })
+        if (!dev) content.addView(item(t("تفعيل وضع المطور", "Activer le mode développeur", "Enable developer mode"),
+            t("يفتح «حول الجهاز»: اضغط 7 مرات على Build", "Ouvre « À propos » : appuyez 7 fois sur Build", "Opens About: press Build 7 times"), null, "dv.enable") { openAboutSys() })
+        content.addView(header(t("الاتصال من التيليفون", "Connexion depuis le téléphone", "Connect from phone")))
+        content.addView(item(t("عنوان ADB", "Adresse ADB", "ADB address"), t("أدخله في تطبيق ADB في التيليفون", "À saisir dans l'appli ADB du téléphone", "Enter it in the phone's ADB app"), (SysSettings.ip() ?: "—") + ":5555", "dv.ip"))
+    }
+
+    private fun canWrite() = checkSelfPermissionCompat("android.permission.WRITE_SECURE_SETTINGS")
+    private fun checkSelfPermissionCompat(p: String) = try { checkCallingOrSelfPermission(p) == PackageManager.PERMISSION_GRANTED } catch (_: Exception) { false }
+
+    private fun openDev() {
+        val list = listOf(
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent(Intent.ACTION_MAIN).setClassName("com.android.tv.settings", "com.android.tv.settings.system.development.DevelopmentActivity"),
+            Intent(Intent.ACTION_MAIN).setClassName("com.android.settings", "com.android.settings.Settings\$DevelopmentSettingsActivity"),
+        )
+        for (i in list) {
+            if (i.resolveActivity(packageManager) == null) continue
+            try { startActivity(i); return } catch (_: Exception) { }
+        }
+        toast(t("فعّل وضع المطور أولاً: اضغط 7 مرات على Build", "Activez d'abord le mode développeur (7 × Build)", "Enable developer mode first (press Build 7 times)"))
+        openAboutSys()
+    }
+
+    private fun openAboutSys() {
+        val list = listOf(
+            Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
+            Intent(Intent.ACTION_MAIN).setClassName("com.android.tv.settings", "com.android.tv.settings.about.AboutActivity"),
+        )
+        for (i in list) {
+            if (i.resolveActivity(packageManager) == null) continue
+            try { startActivity(i); return } catch (_: Exception) { }
+        }
+        packageManager.getLaunchIntentForPackage("com.mbx.settingsmbox")?.let { Ui.safeStart(this, it) } ?: sysOpen(Settings.ACTION_SETTINGS)
     }
 
     private fun sysOpen(action: String) = SysSettings.open(this, action)
