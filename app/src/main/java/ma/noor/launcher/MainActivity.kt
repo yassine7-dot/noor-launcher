@@ -448,6 +448,8 @@ class MainActivity : Activity() {
         else quickRow.post { quickRow.getChildAt(0)?.requestFocus() }
     }
 
+    private fun dev(section: String) = startActivity(Intent(this, DeviceActivity::class.java).putExtra(DeviceActivity.EXTRA_SECTION, section))
+
     private fun togglePanel(p: Panel) { if (quickPanel.visibility == View.VISIBLE && panel == p) hideQuick() else showPanel(p) }
 
     private fun hideQuick() {
@@ -497,15 +499,15 @@ class MainActivity : Activity() {
                     (SysSettings.ip()?.let { "   ·   IP  $it" } ?: "")
                 listOf(
                     Triple(R.drawable.qs_wifi, L.t("الويفي", "Wi-Fi", "Wi-Fi"), wifiOn()) to { if (BuildConfig.LITE) startActivity(Intent(this, WifiActivity::class.java)) else SysSettings.openNetwork(this) },
-                    Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { st(Settings.ACTION_BLUETOOTH_SETTINGS) },
-                    Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { st(Settings.ACTION_APPLICATION_SETTINGS) },
-                    Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
+                    Triple(R.drawable.qs_bt, L.t("البلوتوث", "Bluetooth", "Bluetooth"), btOn()) to { if (BuildConfig.LITE) dev(DeviceActivity.BT) else st(Settings.ACTION_BLUETOOTH_SETTINGS) },
+                    Triple(R.drawable.qs_apps, L.t("التطبيقات", "Applications", "Apps"), false) to { if (BuildConfig.LITE) dev(DeviceActivity.APPS) else st(Settings.ACTION_APPLICATION_SETTINGS) },
+                    Triple(R.drawable.qs_storage, L.t("التخزين", "Stockage", "Storage"), false) to { if (BuildConfig.LITE) dev(DeviceActivity.STORAGE) else st(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) },
                     Triple(R.drawable.qs_tv, L.t("إعدادات الجهاز", "Paramètres TV", "Device settings"), false) to { st(Settings.ACTION_SETTINGS) },
                     Triple(R.drawable.qs_sleep, L.t("مؤقت النوم", "Mise en veille", "Sleep timer"), false) to { showPanel(Panel.SLEEP) },
                     Triple(R.drawable.qs_ambient, L.t("الشاشة الهادئة", "Écran ambiant", "Ambient"), false) to { hideQuick(); startActivity(Intent(this, AmbientActivity::class.java)) },
                     Triple(R.drawable.qs_wallpaper, L.t("الخلفية", "Fond d'écran", "Wallpaper"), false) to { hideQuick(); startActivity(Intent(this, WallpaperPickerActivity::class.java)) },
-                    Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { startActivity(Intent(this, SettingsActivity::class.java)) },
-                )
+                    Triple(R.drawable.qs_more, L.t("باقي الإعدادات", "Autres paramètres", "More settings"), false) to { if (BuildConfig.LITE) dev(DeviceActivity.SOUND) else startActivity(Intent(this, SettingsActivity::class.java)) },
+                ).filter { !BuildConfig.LITE || it.first.first != R.drawable.qs_tv }
             }
             Panel.MENU -> {
                 title.text = L.t("القائمة", "Menu", "Menu")

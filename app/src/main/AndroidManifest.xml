@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- صفحة الويفي الخاصة بنور -->
@@ -96,6 +98,7 @@
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".WallpaperPickerActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".DeviceActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".WifiActivity" android:exported="false" android:screenOrientation="landscape" android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".adhan.AdhanActivity"
