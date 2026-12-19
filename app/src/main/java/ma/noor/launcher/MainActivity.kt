@@ -143,10 +143,10 @@ class MainActivity : Activity() {
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         appsAdapter.wide = true; appsAdapter.showAdd = true
         if (BuildConfig.LITE) {
-            // صف واحد من 7 بطاقات يملأ عرض الشاشة، وفوقه أوقات الصلاة
+            // صف واحد بستايل Google TV: بطاقات عريضة 16:9، 6 في العرض والسابعة تبان شوية
             val wDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-            val w = ((wDp - 76) / 7f - 12).toInt().coerceIn(110, 240)
-            appsAdapter.cardW = w; appsAdapter.cardH = w * 4 / 5
+            val w = ((wDp - 76) / 6.25f - 12).toInt().coerceIn(120, 280)
+            appsAdapter.cardW = w; appsAdapter.cardH = w * 9 / 16
             appsRow.layoutParams = appsRow.layoutParams.apply { height = dp(appsAdapter.cardH + 10 + 24) }
             findViewById<View>(R.id.liteSpacer).visibility = View.VISIBLE
         }
@@ -844,13 +844,13 @@ class MainActivity : Activity() {
             val next = i == idx
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(8), dp(10), dp(8), dp(10))
-                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (next) Color.WHITE else 0x26FFFFFF) }
+                setPadding(dp(8), dp(16), dp(8), dp(16))
+                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (next) Color.WHITE else 0x26FFFFFF) }
             }
             val fg = if (next) 0xFF111111.toInt() else Color.WHITE
-            card.addView(TextView(this).apply { text = Prayer.NAMES[i]; textSize = 13f; setTextColor(if (next) 0xFF333333.toInt() else 0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
+            card.addView(TextView(this).apply { text = Prayer.NAMES[i]; textSize = 15f; setTextColor(if (next) 0xFF333333.toInt() else 0xCCFFFFFF.toInt()); gravity = Gravity.CENTER })
             card.addView(TextView(this).apply {
-                text = Ui.fmtTime(if (next) target else times[i], prefs.use24h); textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER
+                text = Ui.fmtTime(if (next) target else times[i], prefs.use24h); textSize = 30f; setTextColor(fg); gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             })
             if (next) card.addView(TextView(this).apply {
