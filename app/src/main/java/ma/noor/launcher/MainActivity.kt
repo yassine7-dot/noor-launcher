@@ -134,7 +134,11 @@ class MainActivity : Activity() {
         // شريط التطبيقات
         appsRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         appsRow.itemAnimator = null
-        appsAdapter = DockAdapter({ e -> if (appsAdapter.moving == null) { hideQuick(); Ui.launch(this, e) } else endMove() }, { appMenu(it) }, { AppsActivity.pick(this) })
+        appsAdapter = DockAdapter({ e ->
+            if (appsAdapter.moving != null) endMove()
+            else if (Extras.isPlaceholder(e)) Extras.install(this, e.pkg)
+            else { hideQuick(); Ui.launch(this, e) }
+        }, { if (Extras.isPlaceholder(it)) extraMenu(it) else appMenu(it) }, { AppsActivity.pick(this) })
         appsAdapter.onKey = { e, k, ev -> moveKey(e, k, ev) }
         appsAdapter.wide = true; appsAdapter.showAdd = true
         appsRow.adapter = appsAdapter
@@ -284,10 +288,38 @@ class MainActivity : Activity() {
             prefs.favorites = listOf(AppsRepo.QURAN, AppsRepo.RADIO) + old.filter { it != AppsRepo.QURAN && it != AppsRepo.RADIO }
             prefs.dockV2 = true
         }
+        // نور لايت: CloudStream وDownloader جزء من «تطبيقاتك»
+        if (BuildConfig.LITE && all.isNotEmpty()) {
+            val added = prefs.extrasAdded.toMutableSet()
+            var favs = prefs.favorites
+            for (x in Extras.ALL) {
+                val real = all.firstOrNull { it.pkg in x.pkgs } ?: continue
+                if (x.id !in added) {
+                    if (favs.isNotEmpty() && real.pkg !in favs) favs = favs + real.pkg
+                    added += x.id
+                }
+            }
+            prefs.favorites = favs; prefs.extrasAdded = added
+        }
         val favs = prefs.favorites
-        val list = if (favs.isEmpty()) all.take(10) else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }
+        val list = (if (favs.isEmpty()) all.take(10) else favs.mapNotNull { f -> all.firstOrNull { it.pkg == f } }).toMutableList()
+        if (BuildConfig.LITE && all.isNotEmpty()) {
+            // غير المثبّت يظهر كبطاقة «تثبيت»
+            val hidden = prefs.extrasHidden
+            for (x in Extras.ALL) if (x.id !in hidden && all.none { it.pkg in x.pkgs }) list += Extras.placeholder(this, x)
+        }
         appsAdapter.items = list
         findViewById<TextView>(R.id.appsTitle).text = L.t("تطبيقاتك", "Vos applis", "Your apps") + "  ·  " + list.size
+    }
+
+    private fun extraMenu(e: AppEntry) {
+        Ui.dialog(this).setTitle(e.label).setItems(arrayOf(
+            L.t("تثبيت", "Installer", "Install"),
+            L.t("إخفاء من الشاشة الرئيسية", "Masquer de l'accueil", "Hide from home"),
+        )) { _, i ->
+            if (i == 0) Extras.install(this, e.pkg)
+            else { prefs.extrasHidden = prefs.extrasHidden + e.pkg; showApps(AppsRepo.cache) }
+        }.show()
     }
 
     private fun appMenu(e: AppEntry) {

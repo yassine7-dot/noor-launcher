@@ -102,6 +102,14 @@ class Prefs(ctx: Context) {
     fun prayerOffset(i: Int) = sp.getInt("off_$i", 0)
     fun setPrayerOffset(i: Int, v: Int) = sp.edit().putInt("off_$i", v).apply()
 
+    /** تطبيقات مدمجة (CloudStream، Downloader): ما أُضيف منها للشريط وما أخفاه المستعمل */
+    var extrasAdded: Set<String>
+        get() = sp.getStringSet("extras_added", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("extras_added", v).apply()
+    var extrasHidden: Set<String>
+        get() = sp.getStringSet("extras_hidden", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("extras_hidden", v).apply()
+
     var favorites: List<String>
         get() = sp.getString("favs", "")!!.split('|').filter { it.isNotBlank() }
         set(v) = sp.edit().putString("favs", v.joinToString("|")).apply()

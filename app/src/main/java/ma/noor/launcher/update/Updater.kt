@@ -92,13 +92,16 @@ object Updater {
     private fun offer(a: Activity, rel: Release) {
         Ui.dialog(a).setTitle(L.t("تحديث جديد متوفر", "Nouvelle mise à jour disponible", "New update available"))
             .setMessage(L.t("النسخة الجديدة: ", "Nouvelle version : ", "New version: ") + rel.name.removePrefix("v") + "\n" + L.t("نسختك الحالية: ", "Votre version : ", "Your version: ") + currentVersion(a) + "\n\n" + L.t("سيتم التحميل ثم اضغط «Install» لإتمام التثبيت.", "Téléchargement puis appuyez sur « Install » pour terminer.", "It will download, then press \"Install\" to finish."))
-            .setPositiveButton(L.t("تحديث الآن", "Mettre à jour", "Update now")) { _, _ -> download(a, rel) }
+            .setPositiveButton(L.t("تحديث الآن", "Mettre à jour", "Update now")) { _, _ ->
+                downloadApk(a, rel.apkUrl, "NoorTvLauncher.apk", L.t("جارٍ تحميل التحديث…", "Téléchargement de la mise à jour…", "Downloading the update…"))
+            }
             .setNegativeButton(L.t("لاحقاً", "Plus tard", "Later"), null)
             .show()
     }
 
     @Suppress("DEPRECATION")
-    private fun download(a: Activity, rel: Release) {
+    /** يحمّل ملف APK من رابط ثم يفتح شاشة التثبيت (للتحديث ولتطبيقات «جهّز جهازك»). */
+    fun downloadApk(a: Activity, apkUrl: String, fileName: String, title: String, onDone: (() -> Unit)? = null) {
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
             Toast.makeText(a, L.t("فعّل «السماح بتثبيت التطبيقات» لنور لانشر ثم ارجع واضغط تحديث", "Autorisez « Installer des applis » pour Noor Launcher puis revenez et appuyez sur Mettre à jour", "Allow \"Install apps\" for Noor Launcher, then come back and press Update"), Toast.LENGTH_LONG).show()
             try {
@@ -107,7 +110,7 @@ object Updater {
             return
         }
         val pd = ProgressDialog(a, android.R.style.Theme_Material_Dialog_Alert).apply {
-            setTitle(L.t("جارٍ تحميل التحديث…", "Téléchargement de la mise à jour…", "Downloading the update…"))
+            setTitle(title)
             setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
             max = 100
             setCancelable(false)
@@ -115,10 +118,10 @@ object Updater {
         }
         thread {
             val dir = File(a.cacheDir, "updates").apply { mkdirs() }
-            val out = File(dir, "NoorTvLauncher.apk")
+            val out = File(dir, fileName)
             var ok = false
             try {
-                var url = URL(rel.apkUrl)
+                var url = URL(apkUrl)
                 var c: HttpURLConnection
                 var hops = 0
                 while (true) {
@@ -159,7 +162,7 @@ object Updater {
                 try { pd.dismiss() } catch (_: Exception) { }
                 if (!ok) {
                     Toast.makeText(a, L.t("فشل تحميل التحديث، حاول لاحقاً", "Échec du téléchargement, réessayez plus tard", "Download failed, try again later"), Toast.LENGTH_LONG).show()
-                } else install(a, out)
+                } else { install(a, out); onDone?.invoke() }
             }
         }
     }
